@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>WiLLGROW · Weekly Homework</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F4F6F1;color:#1F2A1B;
+       font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:16px 14px 28px}
+  .nav{display:flex;gap:6px;margin:0 0 14px}
+  .nav button{flex:1;background:#fff;border:1.5px solid #DDE5D6;border-radius:10px;padding:9px 6px;
+              font-size:13px;font-weight:700;color:#5B6551;cursor:pointer}
+  .nav button.on{background:#363D2E;color:#fff;border-color:#363D2E}
+  .msg{text-align:center;color:#A8B09C;padding:44px 12px;font-size:14px;line-height:1.8}
+  .kids{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .kids button{background:#fff;border:1.5px solid #DDE5D6;border-radius:20px;padding:6px 13px;
+               font-size:12.5px;font-weight:800;color:#5B6551;cursor:pointer}
+  .kids button.on{background:#2D6A4F;border-color:#2D6A4F;color:#fff}
+  .kids button.add{border-style:dashed;color:#8A9178}
+  .login{background:#fff;border-radius:16px;padding:22px 18px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+  .login input{width:100%;font-size:26px;font-weight:800;letter-spacing:8px;text-align:center;
+               padding:14px 10px;border:2px solid #DDE5D6;border-radius:12px;outline:none}
+  .login input:focus{border-color:#2D6A4F}
+  .login button{width:100%;margin-top:12px;background:#2D6A4F;color:#fff;border:none;border-radius:12px;
+                padding:14px;font-size:16px;font-weight:800;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="head"></div>
+  <div id="kids" class="kids" style="display:none"></div>
+  <div id="loginBox" style="display:none"></div>
+  <div id="nav" class="nav">
+    <button onclick="go(-1)">◀ 지난 주</button>
+    <button id="nowBtn" class="on" onclick="go(0)">이번 주</button>
+    <button onclick="go(1)">다음 주 ▶</button>
+  </div>
+  <div id="page"><div class="msg">불러오는 중…</div></div>
+  <div style="text-align:center;font-size:11px;color:#B5BCAA;padding:14px 0 4px;line-height:1.7">
+    WiLLGROW English Academy<br>
+    마감일(DUE)은 다음 해당 수업날입니다 · 휴강일은 건너뜁니다
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  WiLLGROW 학부모 페이지 — 반별 주간 숙제
+//
+//  이 파일은 _build_parent.py 가 index.html 에서 같은 코드를 뽑아 만듭니다.
+//  직접 고치지 말고, index.html 을 고친 뒤 다시 만드세요.
+//
+//  보안: 로그인 없음. 학번(6자리)을 넣으면 그 학생이 지금 다니는 반의 숙제만
+//        get_parent_week_by_no 함수를 통해 받습니다. 표에는 직접 접근하지 않습니다.
+//        학생 이름은 받지도 보여 주지도 않습니다.
+//        학번은 이 휴대폰에만 기억합니다 (주소창에 넣지 않습니다).
+// ════════════════════════════════════════════════════════════
+
+var SUPABASE_URL = 'https://ochofwloiutviegvivad.supabase.co';
+
+var SUPABASE_KEY = 'sb_publishable_aVQkKP8HSHoXxNo8nDbpKQ_-ztoUzx4';
+
+var PLANNER_FORMS = {
+  /* ── Phonics ── */
+  sg: {
+    course:'Phonics', category:'Phonics', accent:'#CC2B2B',
+    lessons:['Sounds Great'],
+    items:[
+      {key:'sb',label:'Student Book'},{key:'wb',label:'Workbook'},
+      {key:'aw',label:'Alphabet Writing',fixed:true}
+    ]
+  },
+
+  /* ── STAR / Galaxy ── */
+  ljsg_p: {
+    course:'STAR / Galaxy', category:'Little Junior Star / Galaxy', accent:'#8FC33F',
+    lessons:['PlayHouse','StoryClub'],
+    items:[
+      {key:'t1',label:'TEST',subs:['Spelling','Meaning']},
+      {key:'t2',label:'TEST',subs:['Spelling','Meaning']},
+      {key:'sb',label:'Student Book'},{key:'wba',label:'Workbook A'},
+      {key:'wbb',label:'Workbook B'},{key:'wf',label:'Writing Factory'},
+      {key:'story',label:'Storybook'},{key:'sg',label:'Study Guide'},
+      {key:'on',label:'Online'}
+    ]
+  },
+  ljsg_t: {
+    course:'STAR / Galaxy', category:'Little Junior Star / Galaxy', accent:'#8FC33F',
+    lessons:['TalkTime'],
+    items:[
+      {key:'sb',label:'Student Book'},{key:'wba',label:'Workbook A'},
+      {key:'wbb',label:'Workbook B'},{key:'wf',label:'Writing Factory'},
+      {key:'story',label:'Storybook'},{key:'sg',label:'Study Guide'},
+      {key:'on',label:'Online'}
+    ]
+  },
+
+  /* ── Junior ── */
+  nsj_g: {
+    course:'Junior', category:'New Super Junior', accent:'#2E6FB7',
+    lessons:['Grammar'],
+    items:[
+      {key:'t1',label:'TEST',subs:['Spelling','Meaning']},
+      {key:'t2',label:'TEST',subs:['Spelling','Meaning']},
+      {key:'sb',label:'Student Book'},{key:'wb',label:'Workbook'},
+      {key:'sg',label:'Study Guide'},{key:'hb',label:'Handybook'},
+      {key:'story',label:'Storybook'},{key:'etc',label:'Etc'},
+      {key:'on',label:'Online'}
+    ]
+  },
+  nsj_r: {
+    course:'Junior', category:'New Super Junior', accent:'#2E6FB7',
+    lessons:['Reading'],
+    items:[
+      {key:'t1',label:'TEST',subs:['Spelling','Meaning']},
+      {key:'sb',label:'Student Book'},{key:'wb',label:'Workbook'},
+      {key:'sg',label:'Study Guide'},{key:'hb',label:'Handybook'},
+      {key:'story',label:'Storybook'},{key:'tr',label:'Translation'},
+      {key:'on',label:'Online'}
+    ]
+  },
+  nsj_s: {
+    course:'Junior', category:'New Super Junior', accent:'#2E6FB7',
+    lessons:['Speaking'],
+    items:[
+      {key:'t1',label:'TEST',subs:['Spelling','Meaning']},
+      {key:'sb',label:'Student Book'},{key:'wb',label:'Workbook'},
+      {key:'sg',label:'Study Guide'},{key:'hb',label:'Handybook'},
+      {key:'story',label:'Storybook'},{key:'etc',label:'Etc'},
+      {key:'on',label:'Online'}
+    ]
+  },
+
+  /* ── Junior High ──
+     중학생은 영역이 달라도 양식이 모두 같아서 하나로 둡니다.
+     TEST 두 줄 + 자유롭게 적는 다섯 줄.
+     free:true 인 줄은 칸 하나에 그냥 적기만 하면 됩니다. */
+  tems: {
+    course:'Junior High', category:'Junior High', accent:'#1E2218',
+    lessons:['Junior High'],
+    items:[
+      {key:'t1',label:'TEST'},
+      {key:'t2',label:'TEST'},
+      {key:'f1',label:'',free:true},
+      {key:'f2',label:'',free:true},
+      {key:'f3',label:'',free:true},
+      {key:'f4',label:'',free:true},
+      {key:'f5',label:'',free:true}
+    ]
+  },
+
+  /* ── 외부교재 ── */
+  spk: {
+    course:'External', category:'Speaking / Reading', accent:'#7B4FA8',
+    lessons:['Hand in Hand','English Time','Bricks Reading'],
+    items:[
+      {key:'t1',label:'Test',subs:['Speaking','Word Meaning']},
+      {key:'sb',label:'Student Book'},{key:'wb',label:'Workbook'},
+      {key:'tr',label:'Translation'},{key:'etc',label:'Etc'}
+    ]
+  }
+};
+
+var _krHolidays = {
+  // ── 고정 공휴일 (MM-DD) ──
+  "01-01":"🎊 New Year's Day",
+  "03-01":"🇰🇷 Independence Day",
+  "05-05":"🎈 Children's Day",
+  "06-06":"🙏 Memorial Day",
+  "08-15":"🇰🇷 Liberation Day",
+  "10-03":"🇰🇷 Foundation Day",
+  "10-09":"🇰🇷 Hangul Day",
+  "12-25":"🎄 Christmas",
+  // ── 음력 2025 ──
+  "2025-01-28":"🎆 Seollal Eve","2025-01-29":"🎆 Seollal","2025-01-30":"🎆 Seollal",
+  "2025-05-05":"🪷 Buddha's Birthday",
+  "2025-10-05":"🌕 Chuseok Eve","2025-10-06":"🌕 Chuseok","2025-10-07":"🌕 Chuseok",
+  // ── 음력 2026 ──
+  "2026-02-16":"🎆 Seollal Eve","2026-02-17":"🎆 Seollal","2026-02-18":"🎆 Seollal",
+  "2026-05-24":"🪷 Buddha's Birthday",
+  "2026-09-24":"🌕 Chuseok Eve","2026-09-25":"🌕 Chuseok","2026-09-26":"🌕 Chuseok",
+  // ── 음력 2027 ──
+  "2027-02-05":"🎆 Seollal Eve","2027-02-06":"🎆 Seollal","2027-02-07":"🎆 Seollal",
+  "2027-05-13":"🪷 Buddha's Birthday",
+  "2027-10-14":"🌕 Chuseok Eve","2027-10-15":"🌕 Chuseok","2027-10-16":"🌕 Chuseok"
+};
+
+var _PP_MON  = ['January','February','March','April','May','June',
+                'July','August','September','October','November','December'];
+
+var _PP_MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+var _PP_DAY  = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+function _plEsc(s){
+  return String(s==null?'':s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function plTextToItems(text){
+  if(!text) return null;
+  var lines = String(text).split('\n').map(function(s){ return s.trim(); })
+                          .filter(function(s){ return s; });
+  if(!lines.length) return null;
+
+  var head = lines[0].match(/^\[(.+)\]$/);
+  if(!head) return null;
+  var lessonName = head[1].trim();
+
+  // 본문 줄 파싱:  · 라벨 (부가) | 값
+  var parsed = [];
+  for(var i=1;i<lines.length;i++){
+    var raw = lines[i];
+    var m = raw.match(/^[·\-*]?\s*(.+?)\s*\|\s*(.*)$/);
+    if(!m){
+      // 이름 없이 내용만 적힌 줄 (빈 줄)
+      var only = raw.replace(/^[·\-*]\s*/, '').trim();
+      if(only) parsed.push({ label:'', value:only, subs:null });
+      continue;
+    }
+    var label = m[1].trim(), value = m[2].trim(), subs = null;
+    var sm = label.match(/^(.+?)\s*\(([^()]+)\)$/);
+    if(sm){ label = sm[1].trim(); subs = sm[2].split('/').map(function(s){ return s.trim(); }); }
+    parsed.push({ label:label, value:value, subs:subs });
+  }
+  if(!parsed.length) return null;
+
+  // 수업명이 같은 양식 중, 교재명이 가장 많이 맞는 것을 고릅니다
+  var best = null, bestScore = -1;
+  Object.keys(PLANNER_FORMS).forEach(function(k){
+    var f = PLANNER_FORMS[k];
+    if(f.lessons.indexOf(lessonName) < 0) return;
+    var labels = f.items.filter(function(it){ return !it.free; })
+                        .map(function(it){ return it.label; });
+    var score = parsed.filter(function(pp){ return labels.indexOf(pp.label) >= 0; }).length;
+    // 이름을 직접 적는 줄이 있으면 나머지도 담을 수 있으므로 살짝 가산
+    if(f.items.some(function(it){ return it.free; })) score += 0.5;
+    if(score > bestScore){ bestScore = score; best = k; }
+  });
+  if(!best) return null;
+
+  var form = PLANNER_FORMS[best], items = {};
+  var used = {};                                   // 한 줄을 두 번 쓰지 않게
+  var freeKeys = form.items.filter(function(it){ return it.free; })
+                           .map(function(it){ return it.key; });
+  var fi = 0;
+
+  parsed.forEach(function(pp){
+    // ① 이름이 정해진 줄 중 아직 안 쓴 것 (TEST 처럼 같은 이름이 둘이어도 순서대로)
+    var it = form.items.filter(function(x){
+      return !x.free && x.label === pp.label && !used[x.key];
+    })[0];
+    if(it){
+      used[it.key] = true;
+      items[it.key] = pp.value;
+      if(pp.subs && it.subs) items[it.key+'_subs'] = pp.subs.filter(function(s){
+        return it.subs.indexOf(s) >= 0;
+      });
+      return;
+    }
+    // ② 못 찾으면 "이름도 직접 적는 줄" 에 차례대로 채웁니다
+    if(fi < freeKeys.length){
+      // 이름이 붙어 있던 줄이면 "이름 내용" 으로 이어 붙입니다
+      items[freeKeys[fi]] = pp.label ? (pp.label + ' ' + pp.value).trim() : pp.value;
+      fi++;
+    }
+  });
+  return { formKey:best, lessonName:lessonName, items:items };
+}
+
+function plHwView(text, opts){
+  var p = plTextToItems(text);
+  if(!p) return null;
+  var f = PLANNER_FORMS[p.formKey];
+  if(!f) return null;
+
+  opts = opts || {};
+  var big = !!opts.big;
+  var ac  = f.accent || '#CC2B2B';
+
+  // 숙제가 하나도 없으면 표를 그리지 않습니다
+  var any = f.items.some(function(it){ return String(p.items[it.key] || '').trim(); });
+  if(!any) return null;
+
+  var headFs = big ? '22px'      : '13px';
+  var metaFs = big ? '12px'      : '9px';
+  var lblFs  = big ? '17px'      : '12px';   // 교재 이름은 참고용이라 작게
+  var valFs  = big ? '26px'      : '12.5px'; // 숙제는 가장 크게
+  var subFs  = big ? '11px'      : '8.5px';
+  var padV   = big ? '2px'       : '5px';
+  // 줄 높이를 바짝 붙이면, 같은 화면 높이 안에서 글자가 더 커집니다
+  var lh     = big ? "line-height:1.16;" : "";
+  var padH   = big ? '12px'      : '10px';
+  var gap    = big ? '16px'      : '10px';   // 숙제와 Spelling 사이 최소 틈
+  //  nowrap: 줄을 바꾸지 않고 옆으로 길게 (학부모 페이지 — 옆으로 밀어서 봅니다)
+  var oneLine = big || !!opts.nowrap;
+  var wrap   = oneLine ? "white-space:nowrap;" : "word-break:break-word;";
+
+  // 격자로 짭니다 — 칸이 서로 겹칠 수 없고 세로줄이 딱 맞습니다
+  //   [체크] [교재 이름] [숙제] [Spelling/Meaning]
+  var cellB  = "border-bottom:1px solid #F1F4ED;";
+  function cell(style, inner, last){
+    return "<div style='padding:" + padV + " 0;" + (last ? "" : cellB) + lh
+         + "display:flex;align-items:baseline;" + style + "'>" + inner + "</div>";
+  }
+
+  var h = "<div style='display:grid;grid-template-columns:auto auto "
+        //  nowrap: 숙제 칸이 남는 폭을 다 가져가고, 글자보다 좁아지지는 않습니다
+        +   (opts.nowrap ? "minmax(max-content,1fr)" : "minmax(0,1fr)") + " auto;"
+        +   "align-items:stretch;border:1px solid #E1E6DA;border-radius:10px;"
+        +   "overflow:hidden;background:#fff;"
+        +   (big ? "width:100%;" : "")
+        +   (opts.nowrap ? "width:max-content;min-width:100%;" : "") + "'>"
+
+        // 머리줄 — 네 칸을 통째로 씁니다
+        + "<div style='grid-column:1/-1;display:flex;align-items:baseline;gap:" + gap + ";"
+        +   lh + "padding:" + padV + " " + padH + ";border-bottom:2px solid " + ac + "'>"
+        +   "<span style='font-size:" + headFs + ";font-weight:800;color:#2D3A28;"
+        +     "white-space:nowrap'>" + _plEsc(p.lessonName) + "</span>"
+        +   "<span style='margin-left:auto;font-size:" + metaFs + ";color:#A8B09C;"
+        +     "white-space:nowrap'>" + _plEsc(f.course) + "</span>"
+        + "</div>";
+
+  // 종이 알림장과 똑같이 — 숙제가 없는 줄도 빈칸으로 그대로 둡니다
+  f.items.forEach(function(it, idx){
+    var val  = String(p.items[it.key] || '').trim();
+    var subs = p.items[it.key + '_subs'] || [];
+    var on   = !!val;
+    var last = (idx === f.items.length - 1);
+
+    // ① 체크 표시
+    h += cell("padding-left:" + padH + ";padding-right:" + (big ? '9px' : '7px') + ";"
+              + "font-size:" + lblFs + ";font-weight:800;"
+              + "color:" + (on ? '#2D6A4F' : '#DCE0D6') + ";",
+              (on ? "&#10003;" : "&#9744;"), last);
+
+    if(it.free){
+      // ② 이름 없는 줄 — 남은 칸을 통째로
+      h += "<div style='grid-column:2/-1;padding:" + padV + " " + padH + " " + padV + " 0;"
+        +    (last ? "" : cellB) + lh + "font-size:" + valFs + ";font-weight:700;"
+        +    "color:#1F2A1B;" + wrap + "'>" + _plEsc(val) + "</div>";
+    } else {
+      // ② 교재 이름
+      h += cell("padding-right:" + gap + ";font-size:" + lblFs + ";font-weight:700;"
+                + "white-space:nowrap;color:" + (on ? '#3A4634' : '#C3C9BB') + ";",
+                _plEsc(it.label), last);
+
+      // ③ 숙제 — 교재 이름 칸 바로 뒤, 왼쪽에 붙여 씁니다
+      h += cell("min-width:0;font-size:" + valFs + ";font-weight:700;color:#1F2A1B;" + wrap,
+                _plEsc(val), last);
+
+      // ④ Spelling / Meaning — 맨 오른쪽 (칸이 따로라 글자와 겹치지 않습니다)
+      var chips = '';
+      if(subs.length){
+        chips = "<span style='display:flex;gap:4px'>"
+              + subs.map(function(s){
+                  return "<span style='font-size:" + subFs + ";font-weight:700;"
+                       + "padding:1px 8px;border-radius:20px;background:#EFF4EA;"
+                       + "color:#5F7A55;white-space:nowrap'>" + _plEsc(s) + "</span>";
+                }).join('')
+              + "</span>";
+      }
+      h += cell("padding-left:" + gap + ";padding-right:" + padH + ";justify-content:flex-end;",
+                chips, last);
+    }
+  });
+
+  return h + "</div>";
+}
+
+function _lpNorm(s){
+  return String(s || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+}
+
+function getTodayStr(){
+  var d = new Date(Date.now() + 9*60*60*1000);
+  var y = d.getUTCFullYear();
+  var m = String(d.getUTCMonth()+1).padStart(2,"0");
+  var day = String(d.getUTCDate()).padStart(2,"0");
+  return y+"-"+m+"-"+day;
+}
+
+function _getHoliday(year, month, day){
+  var mm = String(month+1).padStart(2,"0");
+  var dd = String(day).padStart(2,"0");
+  var full = year+"-"+mm+"-"+dd;
+  var fixed = mm+"-"+dd;
+  return _krHolidays[full] || _krHolidays[fixed] || null;
+}
+
+function _ngBookKey(r){ return (r.textbookId || r.subject || '') + '|' + (r.section || ''); }
+
+function _nonClassAt(map, ymd, period){
+  var hit = map && map[ymd];
+  if(!hit) return null;
+  if(hit.periods === null) return hit;                 // 그날 전체
+  return (hit.periods.indexOf(Number(period)) >= 0) ? hit : null;
+}
+
+function _ppSchedAt(sched, ymd){
+  var best = null;
+  sched.forEach(function(x){
+    var f = x.effectiveFrom || '';
+    if(f <= ymd && (best === null || f > best)) best = f;
+  });
+  if(best === null) return [];
+  return sched.filter(function(x){ return (x.effectiveFrom || '') === best; });
+}
+
+function _ppFindSlot(r, today, cat){
+  if(r.period){
+    var a = today.filter(function(x){ return String(x.period) === String(r.period); })[0];
+    if(a) return a;
+  }
+  if(today.length === 1) return today[0];
+  var names = [];
+  var pl = (typeof plTextToItems === 'function') ? plTextToItems(r.homework || '') : null;
+  if(pl && pl.lessonName) names.push(pl.lessonName);
+  if(r.book) names.push(r.book);
+  names = names.map(_lpNorm).filter(Boolean);
+  if(!names.length) return null;
+  function label(x){
+    var f = cat ? findTextbook(cat, x.textbookId) : null;
+    return _lpNorm((f ? _bookFullName(f) : '') + ' ' + (x.section || '') + ' ' + (x.subject || ''));
+  }
+  //  영역(Grammar 등)이 맞는 칸을 먼저, 없으면 교재 이름이 맞는 칸
+  for(var i = 0; i < names.length; i++){
+    var n = names[i];
+    var hit = today.filter(function(x){
+      var sec = _lpNorm(x.section || '');
+      return sec && (n.indexOf(sec) >= 0 || sec.indexOf(n) >= 0);
+    })[0] || today.filter(function(x){
+      var l = label(x);
+      return l && (l.indexOf(n) >= 0 || n.indexOf(l) >= 0);
+    })[0];
+    if(hit) return hit;
+  }
+  return null;
+}
+
+function _ppYmd(d){
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0')
+       + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function _ppDueDate(r, sched, nc, cat){
+  var d0  = new Date(r.date + 'T00:00:00');
+  var wd0 = d0.getDay() || 7;
+  var today = _ppSchedAt(sched, r.date).filter(function(x){ return x.weekday === wd0; });
+  var me = _ppFindSlot(r, today, cat);
+  var key = me ? _ngBookKey(me) : null;
+
+  //  같은 교재 · 영역의 다음 수업 날 (쉬는 날은 건너뜁니다)
+  //  칸을 못 찾았으면 — 그 반의 다음 수업 날
+  for(var i = 1; i <= 35; i++){
+    var d = new Date(d0); d.setDate(d0.getDate() + i);
+    var ds = _ppYmd(d), wd = d.getDay() || 7;
+    var hits = _ppSchedAt(sched, ds).filter(function(x){
+      return x.weekday === wd && (!key || _ngBookKey(x) === key); });
+    var open = hits.filter(function(x){ return !_nonClassAt(nc, ds, x.period); });
+    if(open.length) return ds;
+  }
+  return null;
+}
+
+function _ppShort(ymd){
+  var d = new Date(ymd + 'T00:00:00');
+  return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()] + ' '
+       + (d.getMonth() + 1) + '/' + d.getDate();
+}
+
+function _ppCard(r){
+  var d = new Date(r.date + 'T00:00:00');
+  //  숙제는 줄을 바꾸지 않고 옆으로 — 길면 손가락으로 밀어서 봅니다
+  var hwForm = plHwView(r.homework || '', { nowrap:true });
+  var hwHtml = hwForm
+    ? hwForm
+    : "<div style='font-size:14px;color:#363D2E;font-weight:600;line-height:1.55;"
+      + "white-space:pre'>"         // 선생님이 Enter 친 곳에서만 줄이 바뀝니다
+      + (r.homework ? _plEsc(r.homework) : "<span style='color:#C3C9BB'>No homework</span>")
+      + "</div>";
+
+  return "<div style='display:flex;align-items:stretch;background:#fff;border-radius:14px;"
+    +   "overflow:hidden;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06),"
+    +   "0 0 0 1px rgba(0,0,0,.05)'>"
+    +   "<div style='flex:1;min-width:0;position:relative'>"
+    //  옆으로 밀지 않습니다 — 넓게 쓰고, 그래도 넘치면 글자를 살짝 줄여 한 화면에 맞춥니다
+    +     "<div class='pp-scroll' style='padding:11px;overflow:hidden'>"
+    +       "<div class='pp-fit' style='transform-origin:left top'>" + hwHtml + "</div></div>"
+    +   "</div>"
+    +   "<div style='width:88px;flex-shrink:0;background:#363D2E;color:#fff;display:flex;"
+    +     "flex-direction:column;align-items:center;justify-content:center;"
+    +     "padding:12px 6px;text-align:center;box-sizing:border-box'>"
+    +     "<div style='font-size:10.5px;font-weight:700;color:rgba(255,255,255,.7);"
+    +       "letter-spacing:.3px'>" + _PP_MON[d.getMonth()] + "</div>"
+    +     "<div style='font-size:44px;font-weight:900;line-height:.95;letter-spacing:-2px;"
+    +       "margin-top:2px'>" + d.getDate() + "</div>"
+    +     "<div style='font-size:12.5px;font-weight:800;margin-top:4px'>"
+    +       _PP_DAY[d.getDay()] + "</div>"
+    +     (r._due
+          ? "<div style='margin-top:9px;background:#E8A33A;border-radius:8px;padding:4px 7px;"
+            + "line-height:1.2'>"
+            + "<div style='font-size:9px;font-weight:800;letter-spacing:.8px'>⏰ DUE</div>"
+            + "<div style='font-size:12.5px;font-weight:900'>" + _ppShort(r._due) + "</div></div>"
+          : "")
+    +     (r.book
+          ? "<div style='margin-top:9px;font-size:9.5px;font-weight:700;line-height:1.35;"
+            + "color:rgba(255,255,255,.55);word-break:break-word'>" + _plEsc(r.book) + "</div>"
+          : "")
+    +   "</div>"
+    + "</div>";
+}
+
+function _ppFit(sc){
+  var inner = sc && sc.querySelector('.pp-fit');
+  if(!inner) return;
+  inner.style.transform = 'none';
+  sc.style.height = '';
+  var room = sc.clientWidth - 22;                 // 안쪽 여백 빼고
+  var need = inner.scrollWidth;
+  if(need <= room || room <= 0) return;
+  var k = Math.max(0.6, room / need);
+  inner.style.transform = 'scale(' + k + ')';
+  sc.style.height = Math.ceil(inner.offsetHeight * k + 22) + 'px';
+}
+
+function _ppFadeAll(){
+  Array.prototype.forEach.call(document.querySelectorAll('#ppPage .pp-scroll'), _ppFit);
+}
+
+function _ppWeekRange(offset){
+  var t  = new Date(getTodayStr() + 'T00:00:00');
+  var wd = t.getDay() || 7;
+  var mon = new Date(t); mon.setDate(t.getDate() - (wd - 1) + offset * 7);
+  var sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  function f(d){
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0')
+         + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  var label = _PP_MON3[mon.getMonth()] + ' ' + mon.getDate() + ' – '
+            + (sun.getMonth() !== mon.getMonth() ? _PP_MON3[sun.getMonth()] + ' ' : '')
+            + sun.getDate();
+  return { start:f(mon), end:f(sun), label:label };
+}
+
+//  선생님 앱의 교재 목록 대신 — 이 반 교재 이름만
+function findTextbook(cat, id){ return (cat && cat[id]) ? { name:cat[id] } : null; }
+function _bookFullName(f){ return f.name; }
+
+// ── 이 휴대폰에 기억해 둔 학번들 (형제가 있으면 여러 개) ──
+//    [{ no:'123456', cls:'5D' }, …]
+function kidsGet(){
+  try { return JSON.parse(localStorage.getItem('wgParentKids') || '[]') || []; } catch(e){ return []; }
+}
+function kidsSet(list){
+  try { localStorage.setItem('wgParentKids', JSON.stringify(list)); } catch(e){}
+}
+var KIDS = kidsGet();
+var NOW  = KIDS.length ? KIDS[0].no : '';
+var OFFSET = 0;
+
+function renderKids(){
+  var box = document.getElementById('kids');
+  if(!KIDS.length){ box.style.display = 'none'; return; }
+  box.style.display = 'flex';
+  box.innerHTML = KIDS.map(function(k){
+      return "<button class='" + (k.no === NOW ? 'on' : '') + "' onclick=\"pick('" + k.no + "')\">"
+           + _plEsc(k.cls || k.no) + "</button>";
+    }).join('')
+    + "<button class='add' onclick='showLogin(true)'>＋ 학번 추가</button>"
+    + "<button class='add' onclick='forget()'>이 학번 지우기</button>";
+}
+function pick(no){ NOW = no; OFFSET = 0; document.getElementById('nowBtn').className = 'on'; load(); }
+
+function forget(){
+  if(!NOW) return;
+  if(!confirm('이 휴대폰에서 이 학번을 지울까요?\n(학원 기록은 그대로입니다)')) return;
+  KIDS = KIDS.filter(function(k){ return k.no !== NOW; });
+  kidsSet(KIDS);
+  NOW = KIDS.length ? KIDS[0].no : '';
+  NOW ? load() : showLogin(false);
+}
+
+function showLogin(adding){
+  document.getElementById('nav').style.display = 'none';
+  document.getElementById('page').innerHTML = '';
+  document.getElementById('head').innerHTML = headHtml('숙제 확인', '학번을 넣어 주세요');
+  var lb = document.getElementById('loginBox');
+  lb.style.display = '';
+  lb.innerHTML = "<div class='login'>"
+    + "<div style='font-size:15px;font-weight:800;color:#2D3A28;margin-bottom:4px'>학번 6자리</div>"
+    + "<div style='font-size:12.5px;color:#8A9178;margin-bottom:14px;line-height:1.6'>"
+    +   "학원에서 받으신 학번을 넣으면 이번 주 숙제와 마감일이 보입니다.<br>"
+    +   "이 휴대폰이 기억해서 다음부터는 바로 열려요.</div>"
+    + "<input id='noIn' inputmode='numeric' pattern='[0-9]*' maxlength='6' autocomplete='off' "
+    +   "placeholder='000000' onkeydown=\"if(event.key==='Enter') tryNo()\">"
+    + "<div id='noErr' style='color:#C0392B;font-size:13px;font-weight:700;margin-top:10px;min-height:18px'></div>"
+    + "<button onclick='tryNo()'>숙제 보기</button>"
+    + (adding && KIDS.length ? "<div style='text-align:center;margin-top:10px'><a href='#' onclick='cancelAdd();return false' "
+        + "style='font-size:13px;color:#8A9178'>취소</a></div>" : "")
+    + "</div>";
+  document.getElementById('kids').style.display = 'none';
+  setTimeout(function(){ var i = document.getElementById('noIn'); if(i) i.focus(); }, 50);
+}
+function cancelAdd(){ document.getElementById('loginBox').style.display = 'none'; load(); }
+
+async function tryNo(){
+  var v = String((document.getElementById('noIn') || {}).value || '').replace(/[^0-9]/g, '');
+  var err = document.getElementById('noErr');
+  if(v.length !== 6){ err.textContent = '숫자 6자리를 넣어 주세요.'; return; }
+  err.textContent = '확인 중…';
+  var data = await fetchWeek(v, _ppWeekRange(0).start);
+  if(!data || !data.class_name){ err.textContent = '학번을 다시 확인해 주세요.'; return; }
+  KIDS = KIDS.filter(function(k){ return k.no !== v; });
+  KIDS.unshift({ no:v, cls:data.class_name });
+  kidsSet(KIDS);
+  NOW = v; OFFSET = 0;
+  document.getElementById('loginBox').style.display = 'none';
+  load(data);
+}
+
+async function fetchWeek(no, weekStart){
+  try {
+    var res = await fetch(SUPABASE_URL + '/rest/v1/rpc/get_parent_week_by_no', {
+      method:'POST',
+      headers:{ 'apikey':SUPABASE_KEY, 'Authorization':'Bearer ' + SUPABASE_KEY,
+                'Content-Type':'application/json' },
+      body: JSON.stringify({ p_no:no, p_week_start:weekStart })
+    });
+    return res.ok ? await res.json() : null;
+  } catch(e){ return null; }
+}
+
+function go(step){
+  OFFSET = (step === 0) ? 0 : OFFSET + step;
+  document.getElementById('nowBtn').className = OFFSET === 0 ? 'on' : '';
+  load();
+}
+
+//  쉬는 날 — 공휴일 + 학원 휴강 · 특별수업
+function buildClosed(fromYmd, tillYmd, closed){
+  var out = {};
+  var d = new Date(fromYmd + 'T00:00:00'), end = new Date(tillYmd + 'T00:00:00');
+  while(d <= end){
+    var hol = _getHoliday(d.getFullYear(), d.getMonth(), d.getDate());
+    if(hol) out[_ppYmd(d)] = { mode:'휴강', title:hol, periods:null };
+    d.setDate(d.getDate() + 1);
+  }
+  (closed || []).forEach(function(c){
+    if(!c.start || !c.mode) return;
+    var a = new Date(c.start + 'T00:00:00'), b = new Date((c.end || c.start) + 'T00:00:00');
+    while(a <= b){
+      var k = _ppYmd(a);
+      if(!(out[k] && out[k].periods === null)){
+        out[k] = { mode:c.mode, title:c.title || '',
+                   periods:(c.periods && c.periods.length) ? c.periods.map(Number) : null };
+      }
+      a.setDate(a.getDate() + 1);
+    }
+  });
+  return out;
+}
+
+function headHtml(className, label){
+  return "<div style='background:#363D2E;color:#fff;border-radius:16px;padding:16px 18px;margin-bottom:12px'>"
+    + "<div style='display:flex;align-items:center;gap:8px'>"
+    +   "<div style='font-size:11px;font-weight:800;letter-spacing:1.5px;color:rgba(255,255,255,.65)'>WiLLGROW</div>"
+    +   "<div style='margin-left:auto;font-size:10.5px;font-weight:700;color:rgba(255,255,255,.65)'>Weekly Homework</div>"
+    + "</div>"
+    + "<div style='font-size:22px;font-weight:900;margin-top:6px;letter-spacing:-.4px'>" + _plEsc(className || '—') + "</div>"
+    + "<div style='font-size:13px;font-weight:700;color:rgba(255,255,255,.8);margin-top:2px'>" + label + "</div>"
+    + "</div>";
+}
+
+async function load(pre){
+  if(!NOW){ showLogin(false); return; }
+  var page = document.getElementById('page');
+  var head = document.getElementById('head');
+  document.getElementById('nav').style.display = '';
+  var wk = _ppWeekRange(OFFSET);
+  head.innerHTML = headHtml('', wk.label);
+  renderKids();
+  page.innerHTML = "<div class='msg'>불러오는 중…</div>";
+
+  var data = (pre && OFFSET === 0) ? pre : await fetchWeek(NOW, wk.start);
+
+  if(!data || !data.class_name){
+    page.innerHTML = "<div class='msg'>이 학번으로는 숙제를 찾을 수 없어요.<br>"
+      + "학번을 다시 확인하시거나 학원에 문의해 주세요.</div>";
+    return;
+  }
+  //  반을 옮겼으면 버튼 이름도 새 반으로
+  KIDS.forEach(function(k){ if(k.no === NOW) k.cls = data.class_name; });
+  kidsSet(KIDS); renderKids();
+  head.innerHTML = headHtml(data.class_name, wk.label);
+  document.title = data.class_name + ' · Weekly Homework';
+
+  var sched = (data.schedule || []).map(function(x){
+    return { weekday:x.weekday, period:x.period, textbookId:x.textbook_id || '',
+             section:x.section || '', subject:x.subject || '', effectiveFrom:x.effective_from || '' };
+  });
+  var cat = {};
+  (data.books || []).forEach(function(b){ cat[b.id] = b.name; });
+  var till = new Date(wk.end + 'T00:00:00'); till.setDate(till.getDate() + 35);
+  var nc = buildClosed(wk.start, _ppYmd(till), data.closed);
+
+  var list = (data.reports || []).filter(function(r){ return String(r.homework || '').trim(); });
+  if(!list.length){
+    page.innerHTML = "<div class='msg'>이 주에 올라온 숙제가 아직 없어요 📭</div>";
+    return;
+  }
+  list.forEach(function(r){ r._due = _ppDueDate(r, sched, nc, cat); });
+
+  //  선생님 앱의 #ppPage 와 같은 이름을 써야 글자 맞춤이 그대로 동작합니다
+  page.innerHTML = "<div id='ppPage'>" + list.map(_ppCard).join('') + "</div>";
+  setTimeout(_ppFadeAll, 30);
+}
+
+window.addEventListener('resize', function(){ _ppFadeAll(); });
+load();
+</script>
+</body>
+</html>
