@@ -5,58 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>WiLLGROW · Weekly Homework</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;background:#F4F6F1;color:#1F2A1B;
-       font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif}
-  .wrap{max-width:860px;margin:0 auto;padding:16px 14px 28px}
-  .nav{display:flex;gap:6px;margin:0 0 14px}
-  .nav button{flex:1;background:#fff;border:1.5px solid #DDE5D6;border-radius:10px;padding:9px 6px;
-              font-size:13px;font-weight:700;color:#5B6551;cursor:pointer}
-  .nav button.on{background:#363D2E;color:#fff;border-color:#363D2E}
-  .msg{text-align:center;color:#A8B09C;padding:44px 12px;font-size:14px;line-height:1.8}
-  .kids{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
-  .kids button{background:#fff;border:1.5px solid #DDE5D6;border-radius:20px;padding:6px 13px;
-               font-size:12.5px;font-weight:800;color:#5B6551;cursor:pointer}
-  .kids button.on{background:#2D6A4F;border-color:#2D6A4F;color:#fff}
-  .kids button.add{border-style:dashed;color:#8A9178}
-  .login{background:#fff;border-radius:16px;padding:22px 18px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-  .login input{width:100%;font-size:26px;font-weight:800;letter-spacing:8px;text-align:center;
-               padding:14px 10px;border:2px solid #DDE5D6;border-radius:12px;outline:none}
-  .login input:focus{border-color:#2D6A4F}
-  .login button{width:100%;margin-top:12px;background:#2D6A4F;color:#fff;border:none;border-radius:12px;
-                padding:14px;font-size:16px;font-weight:800;cursor:pointer}
+:root{--bg:#f5f5f3;--paper:#ffffff;--ink:#292b2a;--mute:#6d706e;--line:#dadcda;--red:#353836;--red-d:#191c1a;--lime:#98c91e;--mint:#eceeec;--serif:'Arial Narrow',Impact,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;-webkit-font-smoothing:antialiased}button,input,a{-webkit-tap-highlight-color:transparent}button,input{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer}button:disabled{cursor:wait;opacity:.6}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #575d59;outline-offset:4px}button,a,input{transition:background .16s,color .16s,border-color .16s}button{color:inherit}a{color:inherit}.wrap{max-width:1200px;margin:0 auto;padding:0 40px 32px}.brandbar{height:100px;display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--ink)}.brand-logo{width:190px;height:auto;display:block}.brand-meta{font-size:12px;font-weight:600;letter-spacing:.02em;display:flex;gap:10px;align-items:center}.brand-dot{width:7px;height:7px;background:var(--lime);border-radius:50%}.hero{display:grid;grid-template-columns:1.3fr 1fr;align-items:end;gap:40px;padding:38px 0 40px;border-bottom:1px solid var(--ink)}.hero-word{margin:0;font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif;font-size:clamp(68px,8.5vw,110px);font-weight:800;line-height:.85;letter-spacing:-.025em;text-transform:uppercase}.hero-word span{display:block}.hero-word .word-last{display:flex;align-items:center;gap:13px}.word-mark{display:inline-block;width:19px;height:19px;background:var(--lime);align-self:flex-end;margin-bottom:7px}.hero-info{padding-bottom:2px}.eyebrow{font-size:11px;line-height:1.5;letter-spacing:.12em;font-weight:600;text-transform:uppercase;color:var(--mute)}.hero-info h1{font-size:32px;line-height:1.25;letter-spacing:-.045em;margin:10px 0 13px;font-weight:750;word-break:keep-all}.hero-desc{margin:0;color:var(--mute);font-size:14px;line-height:1.8;word-break:keep-all}.hero-meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:20px;font-size:13px}.class-tag{background:#eff4e4;border:1px solid #dce7c7;padding:6px 11px;font-weight:700;max-width:100%;overflow-wrap:anywhere}.hero-date{font-variant-numeric:tabular-nums;color:var(--mute)}.kids{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:24px 0 0}.kids button{min-height:44px;background:transparent;border:1px solid var(--line);padding:10px 15px;font-size:13px;font-weight:600;border-radius:2px;max-width:100%;overflow-wrap:anywhere}.kids button.on{border-color:var(--ink);background:var(--ink);color:var(--paper);box-shadow:inset 0 -3px 0 var(--lime)}.kids button.add{border-color:transparent;color:var(--mute);font-size:12px;padding:10px 8px}.kids button:hover{border-color:var(--ink)}.kids .remove-kid{margin-left:auto}.nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:24px 0;border-bottom:1px solid var(--line);margin-bottom:0}.nav button{min-height:44px;background:none;border:1px solid var(--line);font-size:13px;font-weight:650;padding:10px 18px;border-radius:2px;white-space:nowrap}.nav button:hover{border-color:var(--ink);background:#edf3df}.nav button.on:hover{background:var(--ink)}.nav button.on{border-color:var(--ink);background:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--lime)}.nav-center{display:flex;gap:14px;align-items:center}.week-range{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}.nav-arr{font-size:18px;line-height:1;margin:0 6px}.list-heading{display:flex;justify-content:space-between;gap:15px;align-items:center;padding:22px 0 16px}.list-heading h2{margin:0;font-size:14px;font-weight:700}.list-heading span{font-size:12px;color:var(--mute)}.hw-card{background:var(--paper);border:1px solid var(--line);margin-bottom:18px;position:relative}.hw-card::before{position:absolute;content:'';width:4px;height:46px;background:var(--lime);left:-1px;top:-1px}.hw-header{display:grid;grid-template-columns:75px minmax(0,1fr) auto;gap:22px;align-items:center;padding:23px 28px;border-bottom:1px solid var(--line)}.date-block{display:flex;flex-direction:column;align-items:flex-start;border-right:1px solid var(--line);line-height:1}.date-top{font-size:10px;letter-spacing:.06em;font-weight:600;color:var(--mute)}.date-number{font-family:'Barlow Condensed',Impact,sans-serif;font-size:53px;line-height:1;font-weight:600;letter-spacing:-.02em;margin:1px 0}.date-bottom{font-size:11px;color:var(--mute)}.lesson-title{margin:0;font-size:26px;font-weight:700;line-height:1.2;letter-spacing:-.025em;overflow-wrap:anywhere}.lesson-sub{font-size:13px;line-height:1.6;color:var(--mute);margin-top:5px;overflow-wrap:anywhere}.due{border:1px solid #efc8cc;border-left:3px solid #d74452;color:#a32938;background:#fff1f2;padding:10px 13px;min-width:106px}.due-caption{display:block;font-size:10px;font-weight:650;letter-spacing:.04em;margin-bottom:5px}.due-value{font-size:15px;white-space:nowrap;font-weight:750;font-variant-numeric:tabular-nums}.due-note{font-size:12px;color:var(--mute);max-width:120px;line-height:1.6}.hw-body{padding:4px 28px 10px}.hw-row{display:grid;grid-template-columns:145px minmax(0,1fr);gap:18px;padding:17px 0;border-bottom:1px solid #e8eae8}.hw-row:last-child{border-bottom:0}.hw-label{display:flex;align-items:baseline;gap:9px;font-size:12px;color:var(--mute);line-height:1.7;font-weight:550;overflow-wrap:anywhere}.hw-dot{width:5px;height:5px;flex:0 0 5px;background:var(--lime);position:relative;top:-2px}.hw-value{font-size:17px;line-height:1.65;font-weight:650;overflow-wrap:anywhere;min-width:0;white-space:pre-wrap}.hw-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}.hw-chip{font-size:10px;line-height:1.4;font-weight:550;background:#eef4e2;border:1px solid #dce7c9;color:#4f603c;padding:3px 7px;display:inline-block}.hw-free{grid-template-columns:1fr}.hw-plain{font-size:16px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px 0;font-weight:550}.msg{padding:56px 24px;text-align:center;line-height:1.8;color:var(--mute);font-size:14px;background:var(--paper);border:1px solid var(--line);margin:22px 0}.msg-title{display:block;color:var(--ink);font-size:20px;font-weight:700;margin-bottom:10px;letter-spacing:-.03em}.msg button{display:inline-block;margin-top:18px;border:1px solid var(--ink);padding:11px 20px;background:transparent;min-height:44px}.loading-mark{height:3px;background:var(--lime);width:48px;margin:0 auto 20px;animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.3;transform:scaleX(.6)}}.login{display:grid;grid-template-columns:1fr 1fr;gap:72px;padding:48px 0 50px}.login-intro{padding-top:2px}.section-no{font-family:'Barlow Condensed',Impact,sans-serif;display:block;color:#838984;font-size:42px;line-height:1;font-weight:600;margin-bottom:20px}.login-intro h2{font-size:27px;line-height:1.4;letter-spacing:-.04em;margin:0 0 14px}.login-intro p{font-size:14px;line-height:1.9;color:var(--mute);margin:0;word-break:keep-all}.login-panel{background:var(--paper);border:1px solid var(--line);padding:30px}.login-label{font-size:13px;font-weight:700;display:block;margin-bottom:13px}.login-label span{font-size:11px;color:var(--mute);font-weight:450;margin-left:8px}.login input{width:100%;min-height:66px;font-family:'Barlow Condensed',sans-serif;font-size:36px;letter-spacing:12px;text-align:center;border:1px solid var(--line);border-radius:0;color:var(--ink);background:var(--bg);padding:10px 0 10px 12px;font-variant-numeric:tabular-nums}.login input:focus{border-color:var(--ink);background:white}.login input::placeholder{color:#a1a7a2}.login-error{color:#b00018;font-size:12px;min-height:22px;line-height:1.6;margin:10px 0 8px}.login-submit{width:100%;min-height:52px;border:0;border-radius:0;background:var(--red);color:white;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:650;padding:14px 18px}.login-submit:hover{background:var(--red-d)}.login-submit>span:last-child{color:var(--lime);font-size:22px;line-height:1}.privacy-note{font-size:11px;color:var(--mute);line-height:1.8;margin:15px 0 0}.cancel-add{display:block;background:transparent;border:0;text-decoration:underline;text-underline-offset:4px;margin:16px auto 0;font-size:13px;min-height:44px}.foot{border-top:1px solid var(--ink);margin-top:36px;padding:24px 0 0;display:grid;grid-template-columns:1fr auto;gap:20px;font-size:12px;line-height:1.8;color:var(--mute)}.foot-brand{color:var(--ink);font-size:11px;font-weight:650;letter-spacing:.08em}.foot p{margin:5px 0 0}.foot-code{font-size:10px;letter-spacing:.12em;text-align:right;align-self:end}.foot-code .mini-green{display:inline-block;width:6px;height:6px;background:var(--lime);margin-right:7px}.demo-banner{background:#292b2a;color:#fff;text-align:center;padding:10px 15px;font-size:11px;line-height:1.7}.demo-banner button{background:transparent;color:#e4e8e5;border:0;text-decoration:underline;text-underline-offset:3px;margin-left:12px;font-size:11px;min-height:32px}.demo-login-tip{font-size:12px;color:var(--mute);margin:10px 0 0}.pp-scroll{overflow:visible!important}.pp-fit{transform:none!important}
+@media(min-width:1000px){#ppPage{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.hw-card{margin-bottom:0}.hw-header{grid-template-columns:55px minmax(0,1fr) auto;padding:22px;gap:16px}.hw-body{padding:4px 22px 9px}.hw-row{grid-template-columns:105px minmax(0,1fr);gap:15px}.lesson-title{font-size:24px}.due{min-width:96px;padding:9px}.due-value{font-size:14px}}
+@media(max-width:760px){.wrap{padding:0 24px 24px}.brandbar{height:82px}.brand-logo{width:164px}.brand-meta{font-size:11px}.hero{gap:24px;padding:32px 0;grid-template-columns:1.2fr 1fr}.hero-word{font-size:70px}.hero-info h1{font-size:25px}.hero-desc{font-size:12px}.hero-meta{margin-top:14px;gap:7px}.class-tag{font-size:12px;padding:5px 8px}.hero-date{font-size:12px}.login{gap:30px;padding:32px 0}.login-panel{padding:22px}.login-intro h2{font-size:23px}.login-intro p{font-size:13px}.week-range{font-size:12px}.nav button{padding:10px 11px}.nav-center{gap:9px}.hw-header{padding:20px;gap:18px}.hw-body{padding:3px 20px 8px}.hw-row{grid-template-columns:124px minmax(0,1fr);gap:15px}}
+@media(max-width:540px){.wrap{padding:0 20px 24px}.brandbar{height:73px;gap:10px}.brand-logo{width:145px}.brand-meta{font-size:10px;gap:6px}.hero{grid-template-columns:1fr;gap:25px;padding:28px 0}.hero-word{font-size:clamp(63px,17.6vw,90px);line-height:.86;letter-spacing:-.015em}.hero-word span{display:inline}.hero-word .word-last{display:flex;margin-top:3px}.word-mark{width:14px;height:14px;margin-bottom:5px}.hero-info{padding:0}.hero-info h1{font-size:26px;line-height:1.3;margin:7px 0}.hero-desc{font-size:13px;line-height:1.7}.hero-meta{margin-top:14px}.hero-date{font-size:13px}.eyebrow{font-size:10px}.kids{margin-top:18px;gap:5px}.kids button{padding:8px 12px;font-size:12px}.kids button.add{padding:8px 4px;font-size:11px}.kids .remove-kid{margin-left:0}.nav{gap:7px;padding:18px 0;flex-wrap:wrap}.nav button{font-size:12px;padding:10px 12px}.nav-arr{margin:0 3px;font-size:16px}.nav-center{display:contents}.week-range{order:4;width:100%;text-align:center;margin-top:5px;font-size:12px;color:var(--mute)}.list-heading{padding:21px 0 14px}.list-heading h2{font-size:13px}.list-heading span{font-size:11px}.hw-card{margin-bottom:16px}.hw-header{grid-template-columns:47px minmax(0,1fr);gap:14px;padding:18px}.date-number{font-size:46px}.date-top{font-size:9px}.date-bottom{font-size:10px}.lesson-title{font-size:23px;line-height:1.3}.lesson-sub{font-size:12px;margin-top:4px}.due{grid-column:2;display:flex;align-items:center;gap:10px;justify-self:start;padding:7px 10px;margin-top:-3px;min-width:0}.due-caption{font-size:10px;margin:0}.due-value{font-size:12px}.due-note{grid-column:2;max-width:none;font-size:11px}.hw-body{padding:2px 18px 8px}.hw-row{grid-template-columns:1fr;gap:4px;padding:14px 0}.hw-label{font-size:11px;line-height:1.5;gap:7px}.hw-value{font-size:17px;line-height:1.65;padding-left:12px}.hw-free .hw-value{padding-left:0}.hw-chips{margin-top:7px}.hw-plain{font-size:16px;padding:15px 0}.login{grid-template-columns:1fr;gap:24px;padding:30px 0 8px}.section-no{display:none}.login-intro h2{font-size:23px;margin-bottom:10px}.login-intro p{font-size:13px;line-height:1.8}.login-panel{padding:24px 20px}.login input{font-size:36px}.foot{grid-template-columns:1fr;gap:12px;margin-top:30px;padding-top:22px;font-size:11px}.foot-code{text-align:left}.msg{padding:40px 18px;font-size:13px}.msg-title{font-size:19px}.demo-banner{font-size:10px;padding:7px 10px}}
+@media(max-width:540px){.hero.is-active{gap:19px;padding:23px 0}.hero.is-active .hero-word{font-size:35px;display:flex;gap:8px;line-height:1}.hero.is-active .hero-word .word-last{margin-top:0}.hero.is-active .word-mark{width:9px;height:9px;margin-bottom:3px}.hero.is-active .eyebrow,.hero.is-active .hero-meta{display:none}.hero.is-active .hero-info h1{margin:0 0 7px}.hero.is-login{gap:20px;padding:25px 0}.hero.is-login .hero-word{font-size:58px}.hero.is-login .hero-info h1{font-size:24px}.hero.is-login .eyebrow{display:none}.login-intro{display:none}.login{padding-top:24px;gap:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}@media print{body{background:white}.nav,.kids,.demo-banner{display:none!important}.wrap{max-width:none;padding:0}.brandbar{height:65px}.hero{padding:20px 0;grid-template-columns:1fr 1fr}.hero-word{font-size:58px}.hw-card{break-inside:avoid}.hw-row{grid-template-columns:145px 1fr}.foot{margin-top:20px}}
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <div id="head"></div>
   <div id="kids" class="kids" style="display:none"></div>
   <div id="loginBox" style="display:none"></div>
-  <div id="nav" class="nav">
-    <button onclick="go(-1)">◀ 지난 주</button>
-    <button id="nowBtn" class="on" onclick="go(0)">이번 주</button>
-    <button onclick="go(1)">다음 주 ▶</button>
-  </div>
+  <nav id="nav" class="nav" aria-label="숙제 주간 이동"><button onclick="go(-1)" aria-label="이전 주 숙제"><span class="nav-arr" aria-hidden="true">←</span> 지난 주</button><div class="nav-center"><span id="weekRange" class="week-range"></span><button id="nowBtn" class="on" onclick="go(0)">이번 주</button></div><button onclick="go(1)" aria-label="다음 주 숙제">다음 주 <span class="nav-arr" aria-hidden="true">→</span></button></nav>
   <div id="page"><div class="msg">불러오는 중…</div></div>
-  <div style="text-align:center;font-size:11px;color:#B5BCAA;padding:14px 0 4px;line-height:1.7">
-    WiLLGROW English Academy<br>
-    마감일(DUE)은 다음 해당 수업날입니다 · 휴강일은 건너뜁니다
-  </div>
-</div>
+  <footer class="foot"><div><div class="foot-brand">WILLGROW ENGLISH ACADEMY</div><p>마감일은 같은 교재·영역의 다음 수업일입니다.<br>휴강일은 건너뛰며, 수업 연결이 어려운 경우 반의 다음 수업일로 안내됩니다.</p></div><div class="foot-code"><span class="mini-green" aria-hidden="true"></span>WEEKLY HOMEWORK / PARENT GUIDE</div></footer>
+</main>
 
 <script>
 // ════════════════════════════════════════════════════════════
 //  WiLLGROW 학부모 페이지 — 반별 주간 숙제
 //
 //  이 파일은 _build_parent.py 가 index.html 에서 같은 코드를 뽑아 만듭니다.
-//  직접 고치지 말고, index.html 을 고친 뒤 다시 만드세요.
+//  디자인: 어사이드 (willgrow-homework-preview.html)
+//  화면 모양 함수(_ppHeadHtml · _ppCard · _ppFit)는 이 파일 것이 선생님 앱 것보다 우선합니다.
 //
 //  보안: 로그인 없음. 학번(6자리)을 넣으면 그 학생이 지금 다니는 반의 숙제만
 //        get_parent_week_by_no 함수를 통해 받습니다. 표에는 직접 접근하지 않습니다.
 //        학생 이름은 받지도 보여 주지도 않습니다.
 //        학번은 이 휴대폰에만 기억합니다 (주소창에 넣지 않습니다).
 // ════════════════════════════════════════════════════════════
+
 
 var SUPABASE_URL = 'https://ochofwloiutviegvivad.supabase.co';
 
@@ -545,6 +531,44 @@ function _ppWeekRange(offset){
   return { start:f(mon), end:f(sun), label:label };
 }
 
+// ── 어사이드 디자인 ──
+var WG_LOGO_RED = 'data:image/png;base64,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';
+
+function _ppHeadHtml(className, label){
+  var login = !className || className === 'WILLGROW';
+  var active = NOW && !login;
+  var title = active ? (OFFSET === 0 ? '이번 주 숙제' : OFFSET === -1 ? '지난 주 숙제' : OFFSET === 1 ? '다음 주 숙제' : '주간 숙제') : '한 주의 배움,\n집에서도 이어지도록.';
+  return "<header class='brandbar'><img class='brand-logo' src='"+WG_LOGO_RED+"' alt='윌그로우어학원'><div class='brand-meta'><span class='brand-dot' aria-hidden='true'></span>학부모 숙제 안내</div></header>"
+    + "<section class='hero"+(active?' is-active':' is-login')+"' aria-labelledby='homeworkTitle'><div class='hero-word' aria-hidden='true'><span>WEEKLY</span><span class='word-last'>HOMEWORK<i class='word-mark'></i></span></div>"
+    + "<div class='hero-info'><div class='eyebrow'>WILLGROW / PARENT GUIDE</div><h1 id='homeworkTitle'>"+_plEsc(title).replace(/\n/g,'<br>')+"</h1>"
+    + "<p class='hero-desc'>"+(active ? '수업별 숙제와 마감일을 확인해 주세요.' : '학원에서 배운 내용을 확인하고,<br>아이의 다음 수업을 함께 준비해 주세요.')+"</p>"
+    + (active ? "<div class='hero-meta'><span class='class-tag'>"+_plEsc(className)+"</span><span class='hero-date'>"+_plEsc(label)+"</span></div>" : '') + "</div></section>";
+}
+
+function _ppCard(r){
+  var d = new Date(r.date+'T00:00:00');
+  var pl = plTextToItems(r.homework || '');
+  var f = pl ? PLANNER_FORMS[pl.formKey] : null;
+  var title = pl && pl.lessonName ? pl.lessonName : (r.book || '수업 숙제');
+  var sub = pl && r.book ? r.book : (f ? f.course : '');
+  var rows = '';
+  if(pl && f){
+    rows = f.items.filter(function(it){return String(pl.items[it.key]||'').trim();}).map(function(it){
+      var value=String(pl.items[it.key]||'').trim(), subs=pl.items[it.key+'_subs']||[];
+      return "<div class='hw-row"+(it.free?' hw-free':'')+"'>"
+        +(it.free?'':"<div class='hw-label'><span class='hw-dot' aria-hidden='true'></span>"+_plEsc(it.label)+"</div>")
+        +"<div class='hw-value'>"+_plEsc(value)+(subs.length?"<div class='hw-chips'>"+subs.map(function(x){return "<span class='hw-chip'>"+_plEsc(x)+"</span>";}).join('')+"</div>":'')+"</div></div>";
+    }).join('');
+  }
+  if(!rows) rows="<div class='hw-plain'>"+_plEsc(r.homework||'등록된 숙제가 없습니다.')+"</div>";
+  var due='';
+  if(r._due){var dd=new Date(r._due+'T00:00:00');var dueText=(dd.getMonth()+1)+'.'+String(dd.getDate()).padStart(2,'0')+' ('+['일','월','화','수','목','금','토'][dd.getDay()]+')';due="<div class='due'><span class='due-caption'>숙제 마감</span><time class='due-value' datetime='"+_plEsc(r._due)+"'>"+dueText+"</time></div>";}
+  else due="<div class='due-note'>마감일은 학원에<br>확인해 주세요.</div>";
+  return "<article class='hw-card'><header class='hw-header'><time class='date-block' datetime='"+_plEsc(r.date)+"'><span class='date-top'>"+(d.getMonth()+1)+"월</span><span class='date-number'>"+String(d.getDate()).padStart(2,'0')+"</span><span class='date-bottom'>"+['일요일','월요일','화요일','수요일','목요일','금요일','토요일'][d.getDay()]+"</span></time><div><h3 class='lesson-title'>"+_plEsc(title)+"</h3>"+(sub?"<div class='lesson-sub'>"+_plEsc(sub)+"</div>":'')+"</div>"+due+"</header><div class='hw-body'>"+rows+"</div></article>";
+}
+
+function _ppFit(sc){ /* 자연스러운 줄바꿈으로 가독성 유지. 축소하지 않음. */ }
+
 //  선생님 앱의 교재 목록 대신 — 이 반 교재 이름만
 function findTextbook(cat, id){ return (cat && cat[id]) ? { name:cat[id] } : null; }
 function _bookFullName(f){ return f.name; }
@@ -562,16 +586,12 @@ var NOW  = KIDS.length ? KIDS[0].no : '';
 var OFFSET = 0;
 
 function renderKids(){
-  var box = document.getElementById('kids');
-  if(!KIDS.length){ box.style.display = 'none'; return; }
-  box.style.display = 'flex';
-  box.innerHTML = KIDS.map(function(k){
-      return "<button class='" + (k.no === NOW ? 'on' : '') + "' onclick=\"pick('" + k.no + "')\">"
-           + _plEsc(k.cls || k.no) + "</button>";
-    }).join('')
-    + "<button class='add' onclick='showLogin(true)'>＋ 학번 추가</button>"
-    + "<button class='add' onclick='forget()'>이 학번 지우기</button>";
+  var box=document.getElementById('kids');
+  if(!KIDS.length){box.style.display='none';return;}
+  box.style.display='flex';
+  box.innerHTML=KIDS.map(function(k,i){return "<button class='"+(k.no===NOW?'on':'')+"' aria-pressed='"+(k.no===NOW)+"' onclick=\"pick('"+String(k.no).replace(/[^0-9]/g,'')+"')\">"+_plEsc(k.cls||'등록 학번 '+(i+1))+"</button>";}).join('')+"<button class='add' onclick='showLogin(true)'>+ 학번 추가</button><button class='add remove-kid' onclick='forget()'>이 기기에서 삭제</button>";
 }
+
 function pick(no){ NOW = no; OFFSET = 0; document.getElementById('nowBtn').className = 'on'; load(); }
 
 function forget(){
@@ -584,41 +604,29 @@ function forget(){
 }
 
 function showLogin(adding){
-  document.getElementById('nav').style.display = 'none';
-  document.getElementById('page').innerHTML = '';
-  document.getElementById('head').innerHTML = headHtml('숙제 확인', '학번을 넣어 주세요');
-  var lb = document.getElementById('loginBox');
-  lb.style.display = '';
-  lb.innerHTML = "<div class='login'>"
-    + "<div style='font-size:15px;font-weight:800;color:#2D3A28;margin-bottom:4px'>학번 6자리</div>"
-    + "<div style='font-size:12.5px;color:#8A9178;margin-bottom:14px;line-height:1.6'>"
-    +   "학원에서 받으신 학번을 넣으면 이번 주 숙제와 마감일이 보입니다.<br>"
-    +   "이 휴대폰이 기억해서 다음부터는 바로 열려요.</div>"
-    + "<input id='noIn' inputmode='numeric' pattern='[0-9]*' maxlength='6' autocomplete='off' "
-    +   "placeholder='000000' onkeydown=\"if(event.key==='Enter') tryNo()\">"
-    + "<div id='noErr' style='color:#C0392B;font-size:13px;font-weight:700;margin-top:10px;min-height:18px'></div>"
-    + "<button onclick='tryNo()'>숙제 보기</button>"
-    + (adding && KIDS.length ? "<div style='text-align:center;margin-top:10px'><a href='#' onclick='cancelAdd();return false' "
-        + "style='font-size:13px;color:#8A9178'>취소</a></div>" : "")
-    + "</div>";
-  document.getElementById('kids').style.display = 'none';
-  setTimeout(function(){ var i = document.getElementById('noIn'); if(i) i.focus(); }, 50);
+  ++_loadVersion;document.title='윌그로우 · 학부모 숙제 안내';
+  document.getElementById('nav').style.display='none';
+  document.getElementById('page').innerHTML='';
+  document.getElementById('head').innerHTML=headHtml('WILLGROW','학부모님 숙제 확인');
+  var lb=document.getElementById('loginBox');lb.style.display='';
+  lb.innerHTML="<section class='login' aria-labelledby='loginTitle'><div class='login-intro'><span class='section-no' aria-hidden='true'>01 /</span><h2 id='loginTitle'>학번으로 간편하게<br>숙제를 확인하세요.</h2><p>학원에서 안내받으신 6자리 학번을 입력해 주세요.<br>학생 이름은 표시하지 않으며,<br>등록한 학번은 이 기기에만 기억됩니다.</p></div><form class='login-panel' onsubmit='event.preventDefault();tryNo()'><label class='login-label' for='noIn'>학생 학번<span>숫자 6자리</span></label><input id='noIn' inputmode='numeric' pattern='[0-9]{6}' maxlength='6' autocomplete='off' placeholder='000000' aria-describedby='noErr privacyNote' required><div id='noErr' class='login-error' role='alert'></div><button id='loginSubmit' class='login-submit' type='submit'><span>숙제 확인하기</span><span aria-hidden='true'>↗</span></button><p class='privacy-note' id='privacyNote'>공용 기기에서는 확인 후 ‘이 기기에서 삭제’를 눌러 주세요.</p>"+(adding&&KIDS.length?"<button class='cancel-add' type='button' onclick='cancelAdd()'>돌아가기</button>":'')+"</form></section>";
+  document.getElementById('kids').style.display='none';
 }
+
 function cancelAdd(){ document.getElementById('loginBox').style.display = 'none'; load(); }
 
 async function tryNo(){
-  var v = String((document.getElementById('noIn') || {}).value || '').replace(/[^0-9]/g, '');
-  var err = document.getElementById('noErr');
-  if(v.length !== 6){ err.textContent = '숫자 6자리를 넣어 주세요.'; return; }
-  err.textContent = '확인 중…';
-  var data = await fetchWeek(v, _ppWeekRange(0).start);
-  if(!data || !data.class_name){ err.textContent = '학번을 다시 확인해 주세요.'; return; }
-  KIDS = KIDS.filter(function(k){ return k.no !== v; });
-  KIDS.unshift({ no:v, cls:data.class_name });
-  kidsSet(KIDS);
-  NOW = v; OFFSET = 0;
-  document.getElementById('loginBox').style.display = 'none';
-  load(data);
+  var input=document.getElementById('noIn');
+  var v=String(input?input.value:'').replace(/[^0-9]/g,'');
+  var err=document.getElementById('noErr'), button=document.getElementById('loginSubmit');
+  if(v.length!==6){err.textContent='숫자 6자리를 입력해 주세요.';input.setAttribute('aria-invalid','true');return;}
+  input.removeAttribute('aria-invalid');button.disabled=true;err.textContent='학번을 확인하고 있어요…';
+  var data=await fetchWeek(v,_ppWeekRange(0).start);
+  if(!document.contains(err))return;
+  button.disabled=false;
+  if(!data||!data.class_name){err.textContent='학번 또는 연결 상태를 확인해 주세요. 계속되지 않으면 학원에 문의해 주세요.';return;}
+  KIDS=KIDS.filter(function(k){return k.no!==v;});KIDS.unshift({no:v,cls:data.class_name});kidsSet(KIDS);
+  NOW=v;OFFSET=0;document.getElementById('nowBtn').className='on';document.getElementById('loginBox').style.display='none';load(data);
 }
 
 async function fetchWeek(no, weekStart){
@@ -663,60 +671,36 @@ function buildClosed(fromYmd, tillYmd, closed){
   return out;
 }
 
-function headHtml(className, label){
-  return "<div style='background:#363D2E;color:#fff;border-radius:16px;padding:16px 18px;margin-bottom:12px'>"
-    + "<div style='display:flex;align-items:center;gap:8px'>"
-    +   "<div style='font-size:11px;font-weight:800;letter-spacing:1.5px;color:rgba(255,255,255,.65)'>WiLLGROW</div>"
-    +   "<div style='margin-left:auto;font-size:10.5px;font-weight:700;color:rgba(255,255,255,.65)'>Weekly Homework</div>"
-    + "</div>"
-    + "<div style='font-size:22px;font-weight:900;margin-top:6px;letter-spacing:-.4px'>" + _plEsc(className || '—') + "</div>"
-    + "<div style='font-size:13px;font-weight:700;color:rgba(255,255,255,.8);margin-top:2px'>" + label + "</div>"
-    + "</div>";
-}
+function headHtml(className, label){ return _ppHeadHtml(className, label); }
 
+var _loadVersion=0;
+function weekLabel(wk){var a=new Date(wk.start+'T00:00:00'),b=new Date(wk.end+'T00:00:00');return a.getFullYear()+'. '+String(a.getMonth()+1).padStart(2,'0')+'. '+String(a.getDate()).padStart(2,'0')+' ~ '+String(b.getMonth()+1).padStart(2,'0')+'. '+String(b.getDate()).padStart(2,'0');}
 async function load(pre){
-  if(!NOW){ showLogin(false); return; }
-  var page = document.getElementById('page');
-  var head = document.getElementById('head');
-  document.getElementById('nav').style.display = '';
-  var wk = _ppWeekRange(OFFSET);
-  head.innerHTML = headHtml('', wk.label);
-  renderKids();
-  page.innerHTML = "<div class='msg'>불러오는 중…</div>";
-
-  var data = (pre && OFFSET === 0) ? pre : await fetchWeek(NOW, wk.start);
-
-  if(!data || !data.class_name){
-    page.innerHTML = "<div class='msg'>이 학번으로는 숙제를 찾을 수 없어요.<br>"
-      + "학번을 다시 확인하시거나 학원에 문의해 주세요.</div>";
-    return;
-  }
-  //  반을 옮겼으면 버튼 이름도 새 반으로
-  KIDS.forEach(function(k){ if(k.no === NOW) k.cls = data.class_name; });
-  kidsSet(KIDS); renderKids();
-  head.innerHTML = headHtml(data.class_name, wk.label);
-  document.title = data.class_name + ' · Weekly Homework';
-
-  var sched = (data.schedule || []).map(function(x){
-    return { weekday:x.weekday, period:x.period, textbookId:x.textbook_id || '',
-             section:x.section || '', subject:x.subject || '', effectiveFrom:x.effective_from || '' };
-  });
-  var cat = {};
-  (data.books || []).forEach(function(b){ cat[b.id] = b.name; });
-  var till = new Date(wk.end + 'T00:00:00'); till.setDate(till.getDate() + 35);
-  var nc = buildClosed(wk.start, _ppYmd(till), data.closed);
-
-  var list = (data.reports || []).filter(function(r){ return String(r.homework || '').trim(); });
-  if(!list.length){
-    page.innerHTML = "<div class='msg'>이 주에 올라온 숙제가 아직 없어요 📭</div>";
-    return;
-  }
-  list.forEach(function(r){ r._due = _ppDueDate(r, sched, nc, cat); });
-
-  //  선생님 앱의 #ppPage 와 같은 이름을 써야 글자 맞춤이 그대로 동작합니다
-  page.innerHTML = "<div id='ppPage'>" + list.map(_ppCard).join('') + "</div>";
-  setTimeout(_ppFadeAll, 30);
+  var version=++_loadVersion;
+  if(!NOW){showLogin(false);return;}
+  var page=document.getElementById('page'),head=document.getElementById('head');
+  document.getElementById('loginBox').style.display='none';document.getElementById('nav').style.display='';
+  var wk=_ppWeekRange(OFFSET);var remembered=KIDS.filter(function(k){return k.no===NOW;})[0];
+  head.innerHTML=headHtml(remembered?remembered.cls:'',weekLabel(wk));
+  document.getElementById('weekRange').textContent=weekLabel(wk);
+  document.getElementById('nowBtn').className=OFFSET===0?'on':'';
+  document.getElementById('nowBtn').setAttribute('aria-pressed',String(OFFSET===0));renderKids();
+  page.setAttribute('aria-busy','true');page.innerHTML="<div class='msg' role='status'><div class='loading-mark' aria-hidden='true'></div>숙제를 불러오고 있어요.</div>";
+  var data=(pre&&OFFSET===0)?pre:await fetchWeek(NOW,wk.start);
+  if(version!==_loadVersion)return;
+  page.setAttribute('aria-busy','false');
+  if(!data||!data.class_name){page.innerHTML="<div class='msg' role='alert'><strong class='msg-title'>숙제를 불러오지 못했어요.</strong>학번 또는 연결 상태를 확인해 주세요.<br>계속되지 않으면 학원에 문의해 주세요.<br><button onclick='load()'>다시 불러오기</button></div>";return;}
+  KIDS.forEach(function(k){if(k.no===NOW)k.cls=data.class_name;});kidsSet(KIDS);renderKids();
+  head.innerHTML=headHtml(data.class_name,weekLabel(wk));document.title=data.class_name+' · 윌그로우 주간 숙제';
+  var sched=(data.schedule||[]).map(function(x){return {weekday:x.weekday,period:x.period,textbookId:x.textbook_id||'',section:x.section||'',subject:x.subject||'',effectiveFrom:x.effective_from||''};});
+  var cat={};(data.books||[]).forEach(function(b){cat[b.id]=b.name;});
+  var till=new Date(wk.end+'T00:00:00');till.setDate(till.getDate()+35);var nc=buildClosed(wk.start,_ppYmd(till),data.closed);
+  var list=(data.reports||[]).filter(function(r){return String(r.homework||'').trim();});
+  if(!list.length){page.innerHTML="<div class='msg'><strong class='msg-title'>아직 등록된 숙제가 없어요.</strong>이 주의 숙제가 등록되면 여기에 표시됩니다.<br>수업 후 다시 확인해 주세요.</div>";return;}
+  list.forEach(function(r){r._due=_ppDueDate(r,sched,nc,cat);});
+  page.innerHTML="<div class='list-heading'><h2>수업별 숙제</h2><span>"+list.length+"개 수업 안내</span></div><div id='ppPage'>"+list.map(_ppCard).join('')+"</div>";
 }
+
 
 window.addEventListener('resize', function(){ _ppFadeAll(); });
 load();
