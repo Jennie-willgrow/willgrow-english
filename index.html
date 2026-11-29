@@ -742,12 +742,30 @@ function renderView(){if(_view.type==='login'){showLogin(_view.adding);return;}a
 // Include earlier homework due within the selected week while its deadline has not passed.
 // Existing due-date calculation searches up to 35 days; five earlier weeks cover it.
 function _ppReportId(r){return JSON.stringify([r.id||r.report_id||'',r.date,r.period||'',r.book||'',r.homework||'']);}
+// Lesson-plan line numbers are NOT clock periods. Use only date/book/area here.
+function _ppPlannedDue(r,plans,nc){
+  if(!Array.isArray(plans)||!plans.length)return undefined;
+  var cat=Object.create(null),rows=plans.filter(function(p){return p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')&&String(p.book||'').trim();}).map(function(p){
+    var book=String(p.book).trim(),part=String(p.part||'').trim(),section=_lpNorm(part)===_lpNorm(book)?'':part,id='plan:'+_lpNorm(book);
+    cat[id]=book;return {date:p.date,textbookId:id,section:section,subject:book+(section?' '+section:''),period:null};
+  });
+  var report=Object.assign({},r,{period:null}),me=_ppFindSlot(report,rows.filter(function(p){return p.date===r.date;}),cat);
+  if(!me){var pl=plTextToItems(r.homework||''),names=[r.book,pl&&pl.lessonName].filter(Boolean);return names.some(function(n){return rows.some(function(p){return _ppNameMatch(n,cat[p.textbookId]);});})?null:undefined;}
+  var key=_ngBookKey(me),limit=new Date(r.date+'T00:00:00');limit.setDate(limit.getDate()+35);var until=_ppYmd(limit);
+  var future=rows.filter(function(p){return p.date>r.date&&p.date<=until&&_ngBookKey(p)===key;}).sort(function(a,b){return a.date.localeCompare(b.date);});
+  for(var i=0;i<future.length;i++){
+    var d=future[i].date,closed=nc&&nc[d];
+    if(closed){if(closed.periods===null)continue;return null;} // no reliable plan-line to clock-period mapping
+    return d;
+  }
+  return null;
+}
 function _ppPrepared(data,wk){
   var sched=(data.schedule||[]).map(function(x){return {weekday:x.weekday,period:x.period,textbookId:x.textbook_id||'',section:x.section||'',subject:x.subject||'',effectiveFrom:x.effective_from||''};});
   var cat={};(data.books||[]).forEach(function(b){cat[b.id]=b.name;});
   var till=new Date(wk.end+'T00:00:00');till.setDate(till.getDate()+35);
   var nc=buildClosed(wk.start,_ppYmd(till),data.closed);
-  return (data.reports||[]).filter(function(r){return String(r.homework||'').trim()&&_ppPublished(r);}).map(function(r){return Object.assign({},r,{_due:_ppDueDate(r,sched,nc,cat)});});
+  return (data.reports||[]).filter(function(r){return String(r.homework||'').trim()&&_ppPublished(r);}).map(function(r){var planned=_ppPlannedDue(r,data.due_lessons,nc);return Object.assign({},r,{_due:planned===undefined?_ppDueDate(r,sched,nc,cat):planned});});
 }
 function _ppHasPending(r){return getTaskItems(r).some(function(item){return !isDone(taskKey(r,item));});}
 function _ppPastDue(r){return !!r._due&&r._due<getTodayStr();}
