@@ -101,6 +101,20 @@
 .learning-links{margin:0 0 26px}.learning-links-head{display:flex;align-items:baseline;gap:12px;justify-content:space-between;margin-bottom:10px}.learning-links-head h2{margin:0;font-size:14px;letter-spacing:-.02em;font-weight:750}.learning-links-head p{margin:0;font-size:10px;color:var(--mute);line-height:1.5}
 .learning-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}.learning-card{display:block;text-decoration:none;background:var(--paper);border:1px solid var(--line);border-top:2px solid var(--ink);padding:17px 19px;min-width:0}.learning-card:hover{border-color:var(--ink);background:#f9fbf4}.learning-card:focus-visible{outline:3px solid #575d59;outline-offset:3px}.learning-card-title{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:750;line-height:1.5}.learning-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;background:#eff4e4;color:#30372a}.learning-icon svg{width:18px;height:18px}.learning-arrow{margin-left:auto;color:#435b18;font-size:18px}.learning-copy{margin:9px 0 0;font-size:12px;line-height:1.8;color:var(--mute);word-break:keep-all;overflow-wrap:anywhere}.learning-copy strong{color:var(--ink);font-weight:650}.learning-sub{display:block;font-size:10px;line-height:1.6;margin-top:9px;color:var(--mute)}
 @media(max-width:600px){.learning-links{margin-bottom:23px}.learning-links-head{display:block}.learning-links-head p{margin-top:4px}.learning-grid{grid-template-columns:minmax(0,1fr);gap:10px}.learning-card{padding:15px}.learning-card-title{font-size:14px}.learning-copy{font-size:12px}}
+
+/* Lesson parts use both text and restrained color, not book-cover color alone. */
+.timetable-slot{--part-ink:#535b50;--part-bg:#f0f2ed;--part-line:#b2b9ad;border-left:3px solid var(--part-line);padding-left:11px}
+.timetable-slot.part-grammar{--part-ink:#285082;--part-bg:#edf3fb;--part-line:#7195c0}
+.timetable-slot.part-reading{--part-ink:#365b28;--part-bg:#eff5e8;--part-line:#90ad65}
+.timetable-slot.part-speaking{--part-ink:#654184;--part-bg:#f4eff9;--part-line:#a087bd}
+.timetable-slot.part-playhouse{--part-ink:#805319;--part-bg:#faf2e5;--part-line:#c9a267}
+.timetable-slot.part-storyclub{--part-ink:#226461;--part-bg:#eaf5f3;--part-line:#6ba49c}
+.timetable-slot.part-talktime{--part-ink:#8a3f55;--part-bg:#faeef2;--part-line:#c58b9f}
+.timetable-part-row{grid-column:1/-1;display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;margin-top:-3px;min-width:0}
+.timetable-part-badge{display:inline-block;max-width:100%;padding:4px 8px;border:1px solid var(--part-line);background:var(--part-bg);color:var(--part-ink);font-size:12px;font-weight:800;line-height:1.45;letter-spacing:.005em;overflow-wrap:anywhere}
+.timetable-meta:empty{display:none}.timetable-slot.is-cancelled{border-left-color:#a9aea7}.timetable-slot.is-cancelled .timetable-part-badge{background:#e9ece7;color:#596153;border-color:#a9aea7;text-decoration:line-through}
+@media(min-width:601px) and (max-width:1100px){.timetable-slot{padding-left:8px}.timetable-part-badge{font-size:11px;padding:4px 6px}}
+@media(max-width:600px){.timetable-slot{padding-left:11px}.timetable-part-badge{font-size:12px}}
 </style></head>
 <body>
 <main class="wrap">
@@ -736,14 +750,27 @@ function _ppToggleTimetable(){
   var panel=document.getElementById('timetablePanel'),button=document.getElementById('timetableToggle');if(!panel||!button)return;
   _ppTimetableOpen=!_ppTimetableOpen;panel.hidden=!_ppTimetableOpen;button.setAttribute('aria-expanded',String(_ppTimetableOpen));button.textContent=tr(_ppTimetableOpen?'hideTimetable':'showTimetable');
 }
+function _ppPartDisplay(r){
+  var names={grammar:'Grammar',reading:'Reading',speaking:'Speaking',playhouse:'Playhouse',storyclub:'Story Club',talktime:'Talk Time'};
+  var section=String(r.section||'').trim(),subject=String(r.subject||'').trim(),book=String(r.book||'').trim(),key=_lpNorm(section),label=section,detail=subject;
+  if(!section&&_lpNorm(subject)!==_lpNorm(book)){
+    var tail=subject.split(/[·|:]/).pop().trim(),candidate=_lpNorm(tail);
+    if(names[candidate]){key=candidate;label=tail;}
+  }
+  var canonical=names[key];if(canonical)label=canonical;
+  if(!label)label=tr('lesson');
+  var sn=_lpNorm(subject),bn=_lpNorm(book),ln=_lpNorm(label);
+  if(sn===bn||sn===ln||sn===bn+ln||sn===ln+bn)detail='';
+  return {key:canonical?key:'other',label:label,detail:detail};
+}
 function _ppTimetableHtml(){
   var days=_view.timetable||[],names=LANG==='ko'?['','월','화','수','목','금','토','일']:['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   var dayNames=days.map(function(d){return names[d.weekday];}).join(' · ');
   var cards=days.map(function(day){return "<article class='timetable-day"+(day.date===getTodayStr()?' is-today':'')+"'><h3 class='timetable-date'><time datetime='"+_plEsc(day.date)+"'>"+_plEsc(_ppDisplayDate(day.date))+"</time>"+(day.date===getTodayStr()?"<span class='timetable-today'>"+tr('today')+"</span>":'')+"</h3><ol class='timetable-slots'>"+day.rows.map(function(r){
-    var label=[r.section,r.subject].filter(function(x,i,a){return x&&a.indexOf(x)===i;}).join(' · ')||tr('lesson');
+    var part=_ppPartDisplay(r);
     var p=_ppTimeLabel(r);
     var cover=_ppCoverUrl(r.cover);
-    return "<li class='timetable-slot"+(!cover?' no-cover':'')+(r.mode==='휴강'?' is-cancelled':r.mode?' is-changed':'')+"'><span class='timetable-period'>"+_plEsc(p)+"</span>"+(cover?"<img class='timetable-cover' src='"+_ppCoverAttr(cover)+"' alt='"+_ppCoverAttr((r.book||tr('lesson'))+(LANG==='ko'?' 표지':' cover'))+"' width='56' height='78' loading='lazy' decoding='async' referrerpolicy='no-referrer' onerror='_ppCoverError(this)'>":'')+"<div class='timetable-info'><div class='timetable-meta'><span class='timetable-subject'>"+_plEsc(label)+"</span></div>"+(r.book?"<div class='timetable-book'>"+_plEsc(r.book)+"</div>":'')+(r.mode?"<span class='timetable-change'>"+tr(r.mode==='휴강'?'closedLesson':r.mode==='특별수업'?'specialLesson':'changedLesson')+"</span>":'')+"</div></li>";
+    return "<li class='timetable-slot part-"+part.key+(!cover?' no-cover':'')+(r.mode==='휴강'?' is-cancelled':r.mode?' is-changed':'')+"'><span class='timetable-period'>"+_plEsc(p)+"</span><div class='timetable-part-row'><span class='timetable-part-badge'>"+_plEsc(part.label)+"</span></div>"+(cover?"<img class='timetable-cover' src='"+_ppCoverAttr(cover)+"' alt='"+_ppCoverAttr((r.book||tr('lesson'))+(LANG==='ko'?' 표지':' cover'))+"' width='56' height='78' loading='lazy' decoding='async' referrerpolicy='no-referrer' onerror='_ppCoverError(this)'>":'')+"<div class='timetable-info'><div class='timetable-meta'>"+(part.detail?"<span class='timetable-subject'>"+_plEsc(part.detail)+"</span>":'')+"</div>"+(r.book?"<div class='timetable-book'>"+_plEsc(r.book)+"</div>":'')+(r.mode?"<span class='timetable-change'>"+tr(r.mode==='휴강'?'closedLesson':r.mode==='특별수업'?'specialLesson':'changedLesson')+"</span>":'')+"</div></li>";
   }).join('')+"</ol></article>";}).join('');
   return "<section class='timetable' aria-labelledby='timetableTitle'><div class='timetable-head'><div><h2 class='timetable-title' id='timetableTitle'>"+tr('timetable')+"</h2>"+(dayNames?"<p class='timetable-days'>"+_plEsc(dayNames)+"</p>":'')+"</div><button id='timetableToggle' class='timetable-toggle' type='button' aria-expanded='"+_ppTimetableOpen+"' aria-controls='timetablePanel' onclick='_ppToggleTimetable()'>"+tr(_ppTimetableOpen?'hideTimetable':'showTimetable')+"</button></div><div id='timetablePanel' class='timetable-panel'"+(_ppTimetableOpen?'':' hidden')+"><p class='timetable-note'>"+tr('timetableNote')+(days.some(function(d){return d.rows.some(function(r){return _ppTimeData(r.startTime,r.endTime,r.period).source==='default';});})?(LANG==='ko'?' 시간이 미등록된 수업은 학원 기본 시간표 기준입니다.':' Lessons without stored times use the academy default timetable.'):'')+"</p>"+(cards?"<div class='timetable-grid' style='--timetable-columns:"+Math.min(days.length,7)+";--timetable-tablet-columns:"+Math.min(days.length,3)+"'>"+cards+"</div>":"<p class='timetable-empty'>"+tr('noTimetable')+"</p>")+"</div></section>";
 }
