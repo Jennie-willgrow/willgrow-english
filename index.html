@@ -26,7 +26,7 @@
 
 </style>
 <style>
-#ppPage{display:block}.homework-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px}.homework-grid .hw-card{margin-bottom:0}.homework-grid+.other-heading{margin-top:24px}
+#ppPage{display:block}.homework-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:20px}.homework-grid .hw-card{margin-bottom:0}.homework-grid+.other-heading{margin-top:24px}
 /* Highlight the nearest unfinished deadline; ordinary due dates remain neutral. */
 .due{background:#f4f4f2;border:1px solid #d7d8d5;border-left:3px solid #8a8d87;color:#454942}
 .hw-card.is-upcoming{border:2px solid #b52d3e;background:#fffdfd}
@@ -35,14 +35,28 @@
 .is-upcoming .due{background:#b52d3e;border-color:#b52d3e;color:#fff}
 .is-upcoming .due-caption{font-size:12px;font-weight:800;letter-spacing:.02em}
 .upcoming-heading,.other-heading{grid-column:1/-1}
-.upcoming-heading{border-top:2px solid #b52d3e;padding-top:17px;margin:0 0 2px}
-.upcoming-heading h2{font-size:21px;color:#a32938;margin:0;font-weight:800;letter-spacing:-.03em}
-.upcoming-heading p{font-size:12px;color:var(--mute);line-height:1.7;margin:7px 0 15px}
+.upcoming-heading{border-top:1px solid #b52d3e;padding-top:10px;margin:0 0 2px}
+.upcoming-heading h2{font-size:15px;color:#a32938;margin:0;font-weight:700;letter-spacing:-.02em}
+.upcoming-heading p{font-size:12px;color:var(--mute);line-height:1.7;margin:4px 0 10px}
 .other-heading{font-size:14px;font-weight:700;padding-top:12px;margin:4px 0 12px}
 .release-note{font-size:12px;line-height:1.8;color:var(--mute);margin:18px 0 0}
 .carry-warning{font-size:13px;line-height:1.8;border:1px solid #e0b96f;background:#fff7e8;padding:14px;margin-top:16px}
 .carry-warning button{border:1px solid currentColor;background:transparent;padding:7px 12px;margin-top:8px}
-@media(max-width:540px){.upcoming-heading h2{font-size:19px}.upcoming-heading p,.release-note{font-size:11px}.is-upcoming .due-caption{font-size:11px}}
+@media(max-width:540px){.upcoming-heading h2{font-size:14px}.upcoming-heading p,.release-note{font-size:11px}.is-upcoming .due-caption{font-size:11px}}
+</style>
+<style>
+/* Compact priority cards. Keep homework text and touch targets readable. */
+.is-upcoming .hw-header{padding:14px 18px;gap:12px}
+.is-upcoming .lesson-title{font-size:20px}
+.is-upcoming .date-number{font-size:36px}
+.is-upcoming .due{padding:7px 9px}
+.is-upcoming .due-caption{font-size:10px}
+@media(max-width:540px){
+ .is-upcoming .hw-header{padding:12px 14px;gap:9px}
+ .is-upcoming .lesson-title{font-size:18px}
+ .is-upcoming .date-number{font-size:32px}
+ .is-upcoming .due{padding:6px 8px}
+}
 </style>
 </head>
 <body>
