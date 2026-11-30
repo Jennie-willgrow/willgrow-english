@@ -115,6 +115,13 @@
 .timetable-meta:empty{display:none}.timetable-slot.is-cancelled{border-left-color:#a9aea7}.timetable-slot.is-cancelled .timetable-part-badge{background:#e9ece7;color:#596153;border-color:#a9aea7;text-decoration:line-through}
 @media(min-width:601px) and (max-width:1100px){.timetable-slot{padding-left:8px}.timetable-part-badge{font-size:11px;padding:4px 6px}}
 @media(max-width:600px){.timetable-slot{padding-left:11px}.timetable-part-badge{font-size:12px}}
+
+/* Today's new assignments are blue; due-today urgency stays red and independent. */
+.hw-card.is-assigned-today:not(.is-due-today):not(.is-past-due){border-color:#83a4ce}
+.is-assigned-today:not(.is-due-today):not(.is-past-due)::before{background:#396ca8}
+.is-assigned-today:not(.is-due-today):not(.is-past-due) .hw-header{background:#f1f6fd;border-bottom-color:#d2e0f0}
+.assigned-today-badge{display:inline-block;margin:0 0 7px;padding:3px 7px;background:#315f96;color:#fff;font-size:10px;font-weight:750;line-height:1.5;letter-spacing:.015em}
+.due-basis{display:block;font-size:9px;font-weight:500;line-height:1.5;margin-top:4px;color:inherit}
 </style></head>
 <body>
 <main class="wrap">
@@ -520,18 +527,44 @@ function _ppNameMatch(a,b){
     i=long.indexOf(short,i+1);
   }return 0;
 }
+// Read the lesson identity independently of the display-form parser.
+function _ppIdentityNames(r){
+  var head=String(r.homework||'').match(/^\s*\[([^\]\r\n]+)\]/),pl=plTextToItems(r.homework||'');
+  return Array.from(new Set([r.book,head&&head[1],pl&&pl.lessonName].map(_lpNorm).filter(Boolean)));
+}
+function _ppKnownPart(name){return /^(grammar|reading|speaking|playhouse|storyclub|talktime|phonics|writing|listening)$/.test(_lpNorm(name));}
+function _ppSlotPart(x,cat){
+  if(String(x.section||'').trim())return _lpNorm(x.section);
+  var subject=String(x.subject||'').trim(),sn=_lpNorm(subject),bn=_lpNorm((cat||{})[x.textbookId]);
+  if(!sn||sn===bn)return '';
+  if(_ppKnownPart(sn))return sn;
+  var pieces=subject.split(/[·|:]/),tail=pieces.pop(),prefix=_lpNorm(pieces.join(' '));
+  return pieces.length&&_ppKnownPart(tail)&&(!bn||prefix===bn)?_lpNorm(tail):'';
+}
 function _ppFindSlot(r,today,cat){
-  var pl=typeof plTextToItems==='function'?plTextToItems(r.homework||''):null;
-  var names=[r.book,pl&&pl.lessonName].map(_lpNorm).filter(Boolean),candidates=today.slice();
-  var areaNames=today.map(function(x){return _lpNorm(x.section);}).filter(Boolean);
-  // Exact textbook evidence takes priority over stale or relative period numbers.
-  var ranked=Object.keys(cat||{}).map(function(id){var score=0;names.forEach(function(n){if(areaNames.indexOf(n)<0)score=Math.max(score,_ppNameMatch(n,cat[id]));});return {id:id,score:score};});
-  var best=ranked.reduce(function(n,x){return Math.max(n,x.score);},0);
-  if(best){var ids=ranked.filter(function(x){return x.score===best;}).map(function(x){return x.id;});candidates=candidates.filter(function(x){return ids.indexOf(x.textbookId)>=0;});if(!candidates.length)return null;}
-  var area=candidates.filter(function(x){return names.some(function(n){return (_lpNorm(x.section)&&_ppNameMatch(n,x.section))||(_lpNorm(x.subject)===n);});});
-  if(area.length)candidates=area;
-  // An unrecognized named book is not permission to guess another class lesson.
-  if(names.length&&!best&&!area.length)return null;
+  var names=_ppIdentityNames(r),candidates=today.slice(),catalog=cat||{};
+  var areaNames=today.map(function(x){return _ppSlotPart(x,catalog);}).filter(Boolean);
+  // Each explicit identity is a constraint, never a hint that can be discarded.
+  for(var ni=0;ni<names.length;ni++){
+    var n=names[ni];
+    if(_ppKnownPart(n)||areaNames.indexOf(n)>=0){
+      candidates=candidates.filter(function(x){return _ppSlotPart(x,catalog)===n;});
+    }else{
+      var ranked=Object.keys(catalog).map(function(id){return {id:id,score:_ppNameMatch(n,catalog[id])};});
+      var best=ranked.reduce(function(m,x){return Math.max(m,x.score);},0);
+      if(best){
+        var ids=ranked.filter(function(x){return x.score===best;}).map(function(x){return x.id;});
+        candidates=candidates.filter(function(x){return ids.indexOf(x.textbookId)>=0;});
+        // A book field can itself explicitly contain a part, e.g. Book 2 · Reading.
+        var namedParts=Array.from(new Set(ids.map(function(id){var b=_lpNorm(catalog[id]);return n.indexOf(b)===0?n.slice(b.length):'';}).filter(function(p){return p&&(_ppKnownPart(p)||areaNames.indexOf(p)>=0);})));
+        if(namedParts.length>1)return null;
+        if(namedParts.length)candidates=candidates.filter(function(x){return _ppSlotPart(x,catalog)===namedParts[0];});
+      }else{
+        candidates=candidates.filter(function(x){return _lpNorm(x.subject)===n;});
+      }
+    }
+    if(!candidates.length)return null;
+  }
   var byPeriod=candidates.filter(function(x){return r.period!=null&&String(x.period)===String(r.period);});
   function uniqueLesson(rows){if(!rows.length)return null;var keys=Array.from(new Set(rows.map(_ngBookKey)));return keys.length===1?rows[0]:null;}
   return uniqueLesson(byPeriod)||uniqueLesson(candidates);
@@ -542,12 +575,44 @@ function _ppYmd(d){
        + '-' + String(d.getDate()).padStart(2,'0');
 }
 
+// Course continuity is limited to explicitly identified series and parts.
+function _ppSeriesKey(book){
+  var n=_lpNorm(book);
+  if(/^(juniorlittlestar|littlejuniorstar|littlestar|star(?:[0-9]|$|star))/.test(n))return 'star';
+  if(/^(juniorlittlegalaxy|littlejuniorgalaxy|littlegalaxy|galaxy(?:[0-9]|$|galaxy))/.test(n))return 'galaxy';
+  if(/^(newsuperjunior|superjunior|junior(?:[0-9]|$))/.test(n))return 'junior';
+  if(/^bricksreading/.test(n))return 'bricksreading';
+  return '';
+}
+function _ppPartToken(name){var n=_lpNorm(name),m=n.match(/[0-9](grammar|reading|speaking|playhouse|storyclub|talktime)$/);return _ppKnownPart(n)?n:(m?m[1]:'');}
+function _ppCourseFor(series,part){
+  if(series==='junior'&&/^(grammar|reading|speaking)$/.test(part))return series+'|'+part;
+  if((series==='star'||series==='galaxy')&&/^(playhouse|storyclub|talktime)$/.test(part))return series+'|'+part;
+  if(series==='bricksreading'&&(!part||part==='reading'))return series+'|reading';
+  return null;
+}
+function _ppCourseKey(slot,cat){return _ppCourseFor(_ppSeriesKey((cat||{})[slot.textbookId]),_ppSlotPart(slot,cat))||'book:'+_ngBookKey(slot);}
+function _ppReportCourse(r){
+  var names=_ppIdentityNames(r),books=names.filter(function(n){return !_ppKnownPart(n);});
+  if(!books.length)return null;
+  var families=Array.from(new Set(books.map(_ppSeriesKey)));if(families.length!==1||!families[0])return null;
+  // Two explicit, contradictory book names are not permission to invent an origin.
+  if(books.some(function(a){return books.some(function(b){return !_ppNameMatch(a,b);});}))return null;
+  var parts=Array.from(new Set(names.map(_ppPartToken).filter(Boolean)));if(parts.length>1)return null;
+  return _ppCourseFor(families[0],parts[0]||'');
+}
+function _ppOriginPartVerified(r,slot,cat){
+  var family=_ppSeriesKey((cat||{})[slot.textbookId]);if(!/^(junior|star|galaxy)$/.test(family))return true;
+  var part=_ppSlotPart(slot,cat);return !!part&&_ppIdentityNames(r).some(function(n){return n===part||_ppPartToken(n)===part;});
+}
 function _ppDueDate(r, sched, nc, cat){
+  sched=(sched||[]).map(function(x){return Object.assign({},x,{section:_ppSlotPart(x,cat)});});
   var d0  = new Date(r.date + 'T00:00:00');
   var wd0 = d0.getDay() || 7;
   var today = _ppSchedAt(sched, r.date).filter(function(x){ return Number(x.weekday) === wd0; });
   var me = _ppFindSlot(r, today, cat);
-  var key = me && (me.textbookId || me.subject) ? _ngBookKey(me) : null;
+  if(me&&!_ppOriginPartVerified(r,me,cat))me=null;
+  var key = me && (me.textbookId || me.subject) ? _ppCourseKey(me,cat) : _ppReportCourse(r);
   if(!key)return null;
 
   //  같은 교재 · 영역의 다음 수업 날 (쉬는 날은 건너뜁니다)
@@ -556,7 +621,7 @@ function _ppDueDate(r, sched, nc, cat){
     var d = new Date(d0); d.setDate(d0.getDate() + i);
     var ds = _ppYmd(d), wd = d.getDay() || 7;
     var hits = _ppSchedAt(sched, ds).filter(function(x){
-      return Number(x.weekday) === wd && _ngBookKey(x) === key; });
+      return Number(x.weekday) === wd && _ppCourseKey(x,cat) === key; });
     var open = hits.filter(function(x){ return !_nonClassAt(nc, ds, x.period); });
     if(open.length) return ds;
   }
@@ -683,11 +748,13 @@ try{LANG=localStorage.getItem(WG_LANG_KEY)==='en'?'en':'ko';}catch(e){_storageFa
 var _done=readDoneStore();
 var _view={type:'login',adding:false,data:null,wk:null,items:[]};
 var UI={
- ko:{parent:'학부모 숙제 안내',thisWeek:'이번 주 숙제',lastWeek:'지난 주 숙제',nextWeek:'다음 주 숙제',weekly:'주간 숙제',welcome:'한 주의 배움,\n집에서도 이어지도록.',heroDesc:'새로 받은 숙제와, 이 주까지 끝낼 이전 숙제를 함께 확인하세요.',welcomeDesc:'학원에서 배운 내용을 확인하고,<br>아이의 다음 수업을 함께 준비해 주세요.',prev:'지난 주',now:'이번 주',next:'다음 주',prevAria:'이전 주 숙제',nextAria:'다음 주 숙제',nav:'숙제 주간 이동',add:'+ 학번 추가',remove:'이 기기에서 삭제',savedId:'등록 학번',loginTitle:'학번으로 간편하게<br>숙제를 확인하세요.',loginDesc:'학원에서 안내받으신 6자리 학번을 입력해 주세요.<br>학생 이름은 표시하지 않으며,<br>등록한 학번은 이 기기에만 기억됩니다.',studentNo:'학생 학번',digits:'숫자 6자리',view:'숙제 확인하기',privacy:'공용 기기에서는 확인 후 ‘이 기기에서 삭제’를 눌러 주세요.',back:'돌아가기',invalid:'숫자 6자리를 입력해 주세요.',checking:'학번을 확인하고 있어요…',unknown:'학번 또는 연결 상태를 확인해 주세요. 계속되지 않으면 학원에 문의해 주세요.',loading:'숙제를 불러오고 있어요.',errorTitle:'숙제를 불러오지 못했어요.',retry:'다시 불러오기',lessons:'공개된 숙제',checkHelp:'숙제 줄을 누르면 완료 표시되고, 다시 누르면 해제돼요.',deviceNote:'이 브라우저에만 저장되며, 선생님께 제출되는 표시는 아닙니다.',originalNote:'선생님이 작성한 숙제 내용은 원문 그대로 표시됩니다.',dueToday:'오늘 마감',pastDue:'기한 지남',assigned:'받은 날',carryHeading:'이전 주에서 이어진 숙제',carryHelp:'이전에 받은 숙제 중 이 주까지 완료해야 하는 숙제예요.',freshHeading:'이번 주 받은 숙제',selectedFreshHeading:'선택한 주에 받은 숙제',freshHelp:'마감일이 다음 주 이후여도 함께 보여드려요.',advance:'다음 주 이후 마감 · 미리 해도 좋아요',carryError:'이전 주 숙제를 모두 확인하지 못했어요. 이어진 숙제가 빠질 수 있으니 다시 불러와 주세요.',due:'제출 기한',noDue:'마감일은 학원에<br>확인해 주세요.',homework:'수업 숙제',task:'숙제',nothing:'등록된 숙제가 없습니다.',done:'완료',saved:'완료 표시를 이 브라우저에 저장했어요.',undone:'완료 표시를 해제했어요.',storage:'이 브라우저에서 저장할 수 없어요. 현재 화면의 체크만 유지되며 새로고침하면 사라질 수 있습니다. 일반 브라우저에서 다시 열어 주세요.',removeConfirm:'이 기기에서 이 학번과 완료 표시를 지울까요?\n학원 기록은 삭제되지 않습니다.',footer:'마감일은 같은 교재·영역의 다음 수업일입니다.<br>휴강일은 건너뛰며, 수업 연결이 확인되지 않으면 마감일을 임의로 정하지 않습니다.',footLocal:'완료 표시는 이 브라우저에만 저장됩니다. 브라우저 데이터를 삭제하거나 다른 기기를 이용하면 유지되지 않습니다.',demo:'디자인 미리보기 · 모든 학번과 숙제는 가상 예시입니다.',demoLogin:'학번 입력 화면',pageTitle:'윌그로우 주간 숙제',loginPageTitle:'윌그로우 · 학부모 숙제 안내'},
- en:{parent:'Parent homework guide',thisWeek:'This week’s homework',lastWeek:'Last week’s homework',nextWeek:'Next week’s homework',weekly:'Weekly homework',welcome:'A week of learning.\nContinued at home.',heroDesc:'See newly assigned homework and earlier assignments due this week.',welcomeDesc:'Review what your child has learned<br>and get ready for the next lesson.',prev:'Previous',now:'This week',next:'Next',prevAria:'Previous week’s homework',nextAria:'Next week’s homework',nav:'Choose homework week',add:'+ Add student ID',remove:'Remove from device',savedId:'Saved ID',loginTitle:'Your homework,<br>one student ID away.',loginDesc:'Enter the six-digit student ID provided by the academy.<br>Student names are not displayed.<br>Your ID is remembered only in this browser.',studentNo:'Student ID',digits:'6 digits',view:'View homework',privacy:'On a shared device, choose “Remove from device” when you finish.',back:'Go back',invalid:'Please enter six digits.',checking:'Checking your student ID…',unknown:'Check your student ID or connection. If the issue continues, contact the academy.',loading:'Loading your homework…',errorTitle:'We couldn’t load your homework.',retry:'Try again',lessons:'Released homework',checkHelp:'Tap a homework row to mark it done. Tap again to undo.',deviceNote:'Saved in this browser only. These checks are not sent to your teacher.',originalNote:'Homework instructions are shown exactly as written by your teacher.',dueToday:'DUE TODAY',pastDue:'PAST DUE',assigned:'Assigned',carryHeading:'Carried-over homework',carryHelp:'Earlier assignments with a due date in the selected week.',freshHeading:'Assigned this week',selectedFreshHeading:'Assigned in this week',freshHelp:'Includes homework due next week or later.',advance:'Due after this week · You can work ahead',carryError:'Some earlier homework could not be checked. Carried-over homework may be missing. Please reload.',due:'HOMEWORK DUE',noDue:'Please check the due date<br>with the academy.',homework:'Homework',task:'Assignment',nothing:'No homework posted.',done:'done',saved:'Saved in this browser.',undone:'Completion mark removed.',storage:'This browser cannot save your checks. They may disappear when you refresh. Please open this page in a regular browser.',removeConfirm:'Remove this student ID and its completion marks from this device?\nAcademy records will not be deleted.',footer:'Homework is due at the next lesson for the same book and subject.<br>Closed dates are skipped. If the matching lesson cannot be confirmed, the due date is left unconfirmed.',footLocal:'Completion marks stay in this browser only. Clearing browser data or changing devices will not keep your checks.',demo:'Design preview · All student IDs and homework are fictional.',demoLogin:'Student ID screen',pageTitle:'WILLGROW Weekly Homework',loginPageTitle:'WILLGROW · Parent Homework Guide'}
+ ko:{parent:'학부모 숙제 안내',thisWeek:'이번 주 숙제',lastWeek:'지난 주 숙제',nextWeek:'다음 주 숙제',weekly:'주간 숙제',welcome:'한 주의 배움,\n집에서도 이어지도록.',heroDesc:'새로 받은 숙제와, 이 주까지 끝낼 이전 숙제를 함께 확인하세요.',welcomeDesc:'학원에서 배운 내용을 확인하고,<br>아이의 다음 수업을 함께 준비해 주세요.',prev:'지난 주',now:'이번 주',next:'다음 주',prevAria:'이전 주 숙제',nextAria:'다음 주 숙제',nav:'숙제 주간 이동',add:'+ 학번 추가',remove:'이 기기에서 삭제',savedId:'등록 학번',loginTitle:'학번으로 간편하게<br>숙제를 확인하세요.',loginDesc:'학원에서 안내받으신 6자리 학번을 입력해 주세요.<br>학생 이름은 표시하지 않으며,<br>등록한 학번은 이 기기에만 기억됩니다.',studentNo:'학생 학번',digits:'숫자 6자리',view:'숙제 확인하기',privacy:'공용 기기에서는 확인 후 ‘이 기기에서 삭제’를 눌러 주세요.',back:'돌아가기',invalid:'숫자 6자리를 입력해 주세요.',checking:'학번을 확인하고 있어요…',unknown:'학번 또는 연결 상태를 확인해 주세요. 계속되지 않으면 학원에 문의해 주세요.',loading:'숙제를 불러오고 있어요.',errorTitle:'숙제를 불러오지 못했어요.',retry:'다시 불러오기',lessons:'공개된 숙제',checkHelp:'숙제 줄을 누르면 완료 표시되고, 다시 누르면 해제돼요.',deviceNote:'이 브라우저에만 저장되며, 선생님께 제출되는 표시는 아닙니다.',originalNote:'선생님이 작성한 숙제 내용은 원문 그대로 표시됩니다.',dueToday:'오늘 마감',pastDue:'기한 지남',assigned:'받은 날',carryHeading:'이전 주에서 이어진 숙제',carryHelp:'이전에 받은 숙제 중 이 주까지 완료해야 하는 숙제예요.',freshHeading:'이번 주 받은 숙제',selectedFreshHeading:'선택한 주에 받은 숙제',freshHelp:'마감일이 다음 주 이후여도 함께 보여드려요.',advance:'다음 주 이후 마감 · 미리 해도 좋아요',carryError:'이전 주 숙제를 모두 확인하지 못했어요. 이어진 숙제가 빠질 수 있으니 다시 불러와 주세요.',due:'제출 기한',noDue:'마감일은 학원에<br>확인해 주세요.',homework:'수업 숙제',task:'숙제',nothing:'등록된 숙제가 없습니다.',done:'완료',saved:'완료 표시를 이 브라우저에 저장했어요.',undone:'완료 표시를 해제했어요.',storage:'이 브라우저에서 저장할 수 없어요. 현재 화면의 체크만 유지되며 새로고침하면 사라질 수 있습니다. 일반 브라우저에서 다시 열어 주세요.',removeConfirm:'이 기기에서 이 학번과 완료 표시를 지울까요?\n학원 기록은 삭제되지 않습니다.',footer:'Junior·STAR·GALAXY는 같은 시리즈·파트, Bricks Reading은 다음 Bricks Reading 수업이 마감 기준입니다.<br>그 외 교재는 같은 교재·파트로 확인합니다. 휴강일은 건너뛰며, 연결이 불명확하면 마감일을 임의로 정하지 않습니다.',footLocal:'완료 표시는 이 브라우저에만 저장됩니다. 브라우저 데이터를 삭제하거나 다른 기기를 이용하면 유지되지 않습니다.',demo:'디자인 미리보기 · 모든 학번과 숙제는 가상 예시입니다.',demoLogin:'학번 입력 화면',pageTitle:'윌그로우 주간 숙제',loginPageTitle:'윌그로우 · 학부모 숙제 안내'},
+ en:{parent:'Parent homework guide',thisWeek:'This week’s homework',lastWeek:'Last week’s homework',nextWeek:'Next week’s homework',weekly:'Weekly homework',welcome:'A week of learning.\nContinued at home.',heroDesc:'See newly assigned homework and earlier assignments due this week.',welcomeDesc:'Review what your child has learned<br>and get ready for the next lesson.',prev:'Previous',now:'This week',next:'Next',prevAria:'Previous week’s homework',nextAria:'Next week’s homework',nav:'Choose homework week',add:'+ Add student ID',remove:'Remove from device',savedId:'Saved ID',loginTitle:'Your homework,<br>one student ID away.',loginDesc:'Enter the six-digit student ID provided by the academy.<br>Student names are not displayed.<br>Your ID is remembered only in this browser.',studentNo:'Student ID',digits:'6 digits',view:'View homework',privacy:'On a shared device, choose “Remove from device” when you finish.',back:'Go back',invalid:'Please enter six digits.',checking:'Checking your student ID…',unknown:'Check your student ID or connection. If the issue continues, contact the academy.',loading:'Loading your homework…',errorTitle:'We couldn’t load your homework.',retry:'Try again',lessons:'Released homework',checkHelp:'Tap a homework row to mark it done. Tap again to undo.',deviceNote:'Saved in this browser only. These checks are not sent to your teacher.',originalNote:'Homework instructions are shown exactly as written by your teacher.',dueToday:'DUE TODAY',pastDue:'PAST DUE',assigned:'Assigned',carryHeading:'Carried-over homework',carryHelp:'Earlier assignments with a due date in the selected week.',freshHeading:'Assigned this week',selectedFreshHeading:'Assigned in this week',freshHelp:'Includes homework due next week or later.',advance:'Due after this week · You can work ahead',carryError:'Some earlier homework could not be checked. Carried-over homework may be missing. Please reload.',due:'HOMEWORK DUE',noDue:'Please check the due date<br>with the academy.',homework:'Homework',task:'Assignment',nothing:'No homework posted.',done:'done',saved:'Saved in this browser.',undone:'Completion mark removed.',storage:'This browser cannot save your checks. They may disappear when you refresh. Please open this page in a regular browser.',removeConfirm:'Remove this student ID and its completion marks from this device?\nAcademy records will not be deleted.',footer:'Junior, STAR and GALAXY follow the same series and part across volumes; Bricks Reading follows the next Bricks Reading lesson.<br>Other books use the same book and part. Closed dates are skipped; uncertain matches do not receive a guessed deadline.',footLocal:'Completion marks stay in this browser only. Clearing browser data or changing devices will not keep your checks.',demo:'Design preview · All student IDs and homework are fictional.',demoLogin:'Student ID screen',pageTitle:'WILLGROW Weekly Homework',loginPageTitle:'WILLGROW · Parent Homework Guide'}
 };
 Object.assign(UI.ko,{timetable:'우리 반 시간표',showTimetable:'시간표 보기',hideTimetable:'시간표 접기',timetableNote:'선택한 주의 정규 반 시간표입니다. 수업 시간은 한국 시간 기준입니다.',noTimetable:'등록된 시간표가 없습니다.',periodUnknown:'교시 미정',lesson:'수업',today:'오늘',closedLesson:'휴강',specialLesson:'특별수업 · 정규 수업 변경 (상세 일정은 학원 안내 확인)',changedLesson:'수업 변경'});
 Object.assign(UI.en,{timetable:'Class timetable',showTimetable:'View timetable',hideTimetable:'Hide timetable',timetableNote:'Your regular class timetable for the selected week. All times are Korea Standard Time.',noTimetable:'No timetable is registered.',periodUnknown:'TBA',lesson:'Lesson',today:'TODAY',closedLesson:'No class',specialLesson:'Special lesson · regular class changed (check academy notice for details)',changedLesson:'Class changed'});
+Object.assign(UI.ko,{assignedToday:'오늘 받은 숙제',planBasis:'레슨플랜 기준',scheduleBasis:'정규 시간표 기준'});
+Object.assign(UI.en,{assignedToday:'ASSIGNED TODAY',planBasis:'Lesson-plan date',scheduleBasis:'Regular timetable'});
 function tr(k){return UI[LANG][k]||UI.ko[k]||k;}
 var ITEM_KO={'TEST':'시험','Test':'시험','Student Book':'학생용 교재','Workbook':'워크북','Workbook A':'워크북 A','Workbook B':'워크북 B','Alphabet Writing':'알파벳 쓰기','Writing Factory':'쓰기 교재','Storybook':'스토리북','Study Guide':'학습 가이드','Online':'온라인 학습','Handybook':'핸디북','Translation':'해석','Etc':'기타 숙제'};
 var SUB_KO={'Spelling':'철자','Meaning':'뜻','Speaking':'말하기','Word Meaning':'단어 뜻'};
@@ -709,7 +776,7 @@ function setLanguage(value){if(value!=='ko'&&value!=='en')return;var typed=docum
 function applyChromeLanguage(){document.documentElement.lang=LANG;document.body.classList.toggle('lang-en',LANG==='en');var nav=document.getElementById('nav');nav.setAttribute('aria-label',tr('nav'));nav.innerHTML="<button onclick='go(-1)' aria-label='"+_plEsc(tr('prevAria'))+"'><span class='nav-arr' aria-hidden='true'>←</span> "+tr('prev')+"</button><div class='nav-center'><span id='weekRange' class='week-range'></span><button id='nowBtn' class='"+(OFFSET===0?'on':'')+"' onclick='go(0)' aria-pressed='"+(OFFSET===0)+"'>"+tr('now')+"</button></div><button onclick='go(1)' aria-label='"+_plEsc(tr('nextAria'))+"'>"+tr('next')+" <span class='nav-arr' aria-hidden='true'>→</span></button>";var footer=document.querySelector('.foot');if(footer)footer.innerHTML="<div><div class='foot-brand'>WILLGROW ENGLISH ACADEMY</div><p>"+tr('footer')+"</p><p>"+tr('footLocal')+"</p></div><div class='foot-code'><span class='mini-green' aria-hidden='true'></span>WEEKLY HOMEWORK / PARENT GUIDE</div>";var banner=document.querySelector('.demo-banner');if(banner)banner.innerHTML=tr('demo')+"<button onclick='demoReset()'>"+tr('demoLogin')+"</button>";}
 function weekLabel(wk){var a=new Date(wk.start+'T00:00:00'),b=new Date(wk.end+'T00:00:00');if(LANG==='en')return a.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' – '+b.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});return a.getFullYear()+'. '+String(a.getMonth()+1).padStart(2,'0')+'. '+String(a.getDate()).padStart(2,'0')+' ~ '+String(b.getMonth()+1).padStart(2,'0')+'. '+String(b.getDate()).padStart(2,'0');}
 function _ppHeadHtml(className,label){var active=_view.type!=='login'&&NOW;var title=active?tr(OFFSET===0?'thisWeek':OFFSET===-1?'lastWeek':OFFSET===1?'nextWeek':'weekly'):tr('welcome');return "<header class='brandbar'><img class='brand-logo' src='"+WG_LOGO_RED+"' alt='WILLGROW'><div class='brand-tools'><div class='brand-meta'><span class='brand-dot' aria-hidden='true'></span>"+tr('parent')+"</div>"+languageButtons()+"</div></header><section class='hero"+(active?' is-active':' is-login')+"' aria-labelledby='homeworkTitle'><div class='hero-word' aria-hidden='true'><span>WEEKLY</span><span class='word-last'>HOMEWORK<i class='word-mark'></i></span></div><div class='hero-info'><div class='eyebrow'>WILLGROW / PARENT GUIDE</div><h1 id='homeworkTitle'>"+_plEsc(title).replace(/\\n|\n/g,'<br>')+"</h1><p class='hero-desc'>"+tr(active?'heroDesc':'welcomeDesc')+"</p>"+(active?"<div class='hero-meta'><span class='class-tag'>"+_plEsc(className||'')+"</span><span class='hero-date'>"+_plEsc(label||'')+"</span></div>":'')+"</div></section>";}
-function _ppCard(r){var dueToday=_ppDueToday(r)&&_ppHasPending(r),pastDue=_ppPastDue(r);var d=new Date(r.date+'T00:00:00'),pl=plTextToItems(r.homework||''),f=pl?PLANNER_FORMS[pl.formKey]:null;var title=pl&&pl.lessonName?pl.lessonName:(r.book||tr('homework'));var sub=pl&&r.book?r.book:(f?f.course:'');var items=getTaskItems(r);var rows=items.map(function(item){var key=taskKey(r,item),done=isDone(key),name=item.label?itemLabel(item.label):tr('task');return "<label class='task-row"+(done?' is-done':'')+"'><input class='task-checkbox' type='checkbox' data-task-key='"+key+"' "+(done?'checked ':'')+"onchange='toggleTask(this)'><span class='task-content'><span class='task-label'>"+_plEsc(name)+(LANG==='ko'&&ITEM_KO[item.label]?"<span class='task-original' lang='en'>"+_plEsc(item.label)+"</span>":'')+"</span><span class='task-text'>"+_plEsc(item.value)+"</span>"+(item.subs.length?"<span class='hw-chips'>"+item.subs.map(function(x){return "<span class='hw-chip'>"+_plEsc(subLabel(x))+"</span>";}).join('')+"</span>":'')+"</span></label>";}).join('');var due='';if(r._due){var dd=new Date(r._due+'T00:00:00');var value=LANG==='ko'?(dd.getMonth()+1)+'.'+String(dd.getDate()).padStart(2,'0')+' ('+['일','월','화','수','목','금','토'][dd.getDay()]+')':dd.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dd.getDay()];due="<div class='due'><span class='due-caption'>"+tr(pastDue?'pastDue':dueToday?'dueToday':'due')+"</span><time class='due-value' datetime='"+_plEsc(r._due)+"'>"+value+"</time></div>";}else due="<div class='due-note'>"+tr('noDue')+"</div>";var n=items.filter(function(item){return isDone(taskKey(r,item));}).length;return "<article class='hw-card"+(pastDue?' is-past-due':dueToday?' is-due-today':'')+"'><header class='hw-header'><div><h3 class='lesson-title'>"+_plEsc(title)+"</h3><div class='lesson-sub assigned-date'>"+tr('assigned')+" <time datetime='"+_plEsc(r.date)+"'>"+_plEsc(_ppDisplayDate(r.date))+"</time></div>"+(sub?"<div class='lesson-sub'>"+_plEsc(sub)+"</div>":'')+"</div>"+due+"</header>"+(_view.wk&&r._due>_view.wk.end&&r._due>=getTodayStr()?"<div class='advance-note'>"+tr('advance')+"</div>":'')+"<div class='hw-body'>"+rows+"</div><div class='card-progress'><span class='card-progress-text'>"+donePhrase(n,items.length)+"</span><progress value='"+n+"' max='"+(items.length||1)+"' aria-label='"+donePhrase(n,items.length)+"'></progress></div></article>";}
+function _ppCard(r){var assignedToday=_ppAssignedToday(r);var dueToday=_ppDueToday(r)&&_ppHasPending(r),pastDue=_ppPastDue(r);var d=new Date(r.date+'T00:00:00'),pl=plTextToItems(r.homework||''),f=pl?PLANNER_FORMS[pl.formKey]:null;var title=pl&&pl.lessonName?pl.lessonName:(r.book||tr('homework'));var sub=pl&&r.book?r.book:(f?f.course:'');var items=getTaskItems(r);var rows=items.map(function(item){var key=taskKey(r,item),done=isDone(key),name=item.label?itemLabel(item.label):tr('task');return "<label class='task-row"+(done?' is-done':'')+"'><input class='task-checkbox' type='checkbox' data-task-key='"+key+"' "+(done?'checked ':'')+"onchange='toggleTask(this)'><span class='task-content'><span class='task-label'>"+_plEsc(name)+(LANG==='ko'&&ITEM_KO[item.label]?"<span class='task-original' lang='en'>"+_plEsc(item.label)+"</span>":'')+"</span><span class='task-text'>"+_plEsc(item.value)+"</span>"+(item.subs.length?"<span class='hw-chips'>"+item.subs.map(function(x){return "<span class='hw-chip'>"+_plEsc(subLabel(x))+"</span>";}).join('')+"</span>":'')+"</span></label>";}).join('');var due='';if(r._due){var dd=new Date(r._due+'T00:00:00');var value=LANG==='ko'?(dd.getMonth()+1)+'.'+String(dd.getDate()).padStart(2,'0')+' ('+['일','월','화','수','목','금','토'][dd.getDay()]+')':dd.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dd.getDay()];due="<div class='due'><span class='due-caption'>"+tr(pastDue?'pastDue':dueToday?'dueToday':'due')+"</span><time class='due-value' datetime='"+_plEsc(r._due)+"'>"+value+"</time>"+(r._dueSource==='plan'||r._dueSource==='schedule'?"<span class='due-basis'>"+tr(r._dueSource==='plan'?'planBasis':'scheduleBasis')+"</span>":'')+"</div>";}else due="<div class='due-note'>"+tr('noDue')+"</div>";var n=items.filter(function(item){return isDone(taskKey(r,item));}).length;return "<article class='hw-card"+(assignedToday?' is-assigned-today':'')+(pastDue?' is-past-due':dueToday?' is-due-today':'')+"'><header class='hw-header'><div>"+(assignedToday?"<span class='assigned-today-badge'>"+tr('assignedToday')+"</span>":'')+"<h3 class='lesson-title'>"+_plEsc(title)+"</h3><div class='lesson-sub assigned-date'>"+tr('assigned')+" <time datetime='"+_plEsc(r.date)+"'>"+_plEsc(_ppDisplayDate(r.date))+"</time></div>"+(sub?"<div class='lesson-sub'>"+_plEsc(sub)+"</div>":'')+"</div>"+due+"</header>"+(_view.wk&&r._due>_view.wk.end&&r._due>=getTodayStr()?"<div class='advance-note'>"+tr('advance')+"</div>":'')+"<div class='hw-body'>"+rows+"</div><div class='card-progress'><span class='card-progress-text'>"+donePhrase(n,items.length)+"</span><progress value='"+n+"' max='"+(items.length||1)+"' aria-label='"+donePhrase(n,items.length)+"'></progress></div></article>";}
 function renderKids(){var box=document.getElementById('kids');if(!KIDS.length){box.style.display='none';return;}box.style.display='flex';box.innerHTML=KIDS.map(function(k,i){return "<button class='"+(k.no===NOW?'on':'')+"' aria-pressed='"+(k.no===NOW)+"' onclick=\"pick('"+String(k.no).replace(/[^0-9]/g,'')+"')\">"+_plEsc(k.cls||tr('savedId')+' '+(i+1))+"</button>";}).join('')+"<button class='add' onclick='showLogin(true)'>"+tr('add')+"</button><button class='add remove-kid' onclick='forget()'>"+tr('remove')+"</button>";}
 function forget(){if(!NOW)return;if(!confirm(tr('removeConfirm').replace(/\\n/g,'\n')))return;delete _done.owners[ownerKey()];writeDoneStore();KIDS=KIDS.filter(function(k){return k.no!==NOW;});kidsSet(KIDS);NOW=KIDS.length?KIDS[0].no:'';OFFSET=0;NOW?load():showLogin(false);}
 function showLogin(adding){++_loadVersion;_view={type:'login',adding:!!adding,data:null,wk:null,items:[]};document.title=tr('loginPageTitle');applyChromeLanguage();document.getElementById('nav').style.display='none';document.getElementById('page').innerHTML='';document.getElementById('head').innerHTML=headHtml('WILLGROW','');var lb=document.getElementById('loginBox');lb.style.display='';lb.innerHTML="<section class='login' aria-labelledby='loginTitle'><div class='login-intro'><span class='section-no' aria-hidden='true'>01 /</span><h2 id='loginTitle'>"+tr('loginTitle')+"</h2><p>"+tr('loginDesc')+"</p></div><form class='login-panel' onsubmit='event.preventDefault();tryNo()'><label class='login-label' for='noIn'>"+tr('studentNo')+"<span>"+tr('digits')+"</span></label><input id='noIn' inputmode='numeric' pattern='[0-9]{6}' maxlength='6' autocomplete='off' placeholder='000000' aria-describedby='noErr privacyNote' required><div id='noErr' class='login-error' role='alert'></div><button id='loginSubmit' class='login-submit' type='submit'><span>"+tr('view')+"</span><span aria-hidden='true'>↗</span></button><p class='privacy-note' id='privacyNote'>"+tr('privacy')+"</p>"+(adding&&KIDS.length?"<button class='cancel-add' type='button' onclick='cancelAdd()'>"+tr('back')+"</button>":'')+"</form></section>";document.getElementById('kids').style.display='none';}
@@ -795,16 +862,21 @@ function renderView(){if(_view.type==='login'){showLogin(_view.adding);return;}a
 // Existing due-date calculation searches up to 35 days; five earlier weeks cover it.
 function _ppReportId(r){return JSON.stringify([r.id||r.report_id||'',r.date,r.period||'',r.book||'',r.homework||'']);}
 // Lesson-plan line numbers are NOT clock periods. Use only date/book/area here.
-function _ppPlannedDue(r,plans,nc){
+function _ppPlannedDue(r,plans,nc,evidence){
+  if(evidence)evidence.anchored=false;
   if(!Array.isArray(plans)||!plans.length)return undefined;
   var cat=Object.create(null),rows=plans.filter(function(p){return p&&/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')&&String(p.book||'').trim();}).map(function(p){
     var book=String(p.book).trim(),part=String(p.part||'').trim(),section=_lpNorm(part)===_lpNorm(book)?'':part,id='plan:'+_lpNorm(book);
     cat[id]=book;return {date:p.date,textbookId:id,section:section,subject:book+(section?' '+section:''),period:null};
   });
   var report=Object.assign({},r,{period:null}),me=_ppFindSlot(report,rows.filter(function(p){return p.date===r.date;}),cat);
-  if(!me){var pl=plTextToItems(r.homework||''),names=[r.book,pl&&pl.lessonName].filter(Boolean);return names.some(function(n){return rows.some(function(p){return _ppNameMatch(n,cat[p.textbookId]);});})?null:undefined;}
-  var key=_ngBookKey(me),limit=new Date(r.date+'T00:00:00');limit.setDate(limit.getDate()+35);var until=_ppYmd(limit);
-  var future=rows.filter(function(p){return p.date>r.date&&p.date<=until&&_ngBookKey(p)===key;}).sort(function(a,b){return a.date.localeCompare(b.date);});
+  if(me&&!_ppOriginPartVerified(r,me,cat))me=null;
+  if(evidence)evidence.anchored=!!me;
+  var course=me?_ppCourseKey(me,cat):_ppReportCourse(r);
+  if(!me&&!course){var names=_ppIdentityNames(r);return names.some(function(n){return rows.some(function(p){return _ppNameMatch(n,cat[p.textbookId])||(_ppKnownPart(n)&&_ppSlotPart(p,cat)===n);});})?null:undefined;}
+  if(!me&&course&&!rows.some(function(p){return _ppCourseKey(p,cat)===course;}))return undefined;
+  var key=course,limit=new Date(r.date+'T00:00:00');limit.setDate(limit.getDate()+35);var until=_ppYmd(limit);
+  var future=rows.filter(function(p){return p.date>r.date&&p.date<=until&&_ppCourseKey(p,cat)===key;}).sort(function(a,b){return a.date.localeCompare(b.date);});
   for(var i=0;i<future.length;i++){
     var d=future[i].date,closed=nc&&nc[d];
     if(closed){if(closed.periods===null)continue;return null;} // no reliable plan-line to clock-period mapping
@@ -817,14 +889,15 @@ function _ppPrepared(data,wk){
   var cat={};(data.books||[]).forEach(function(b){cat[b.id]=b.name;});
   var till=new Date(wk.end+'T00:00:00');till.setDate(till.getDate()+35);
   var nc=buildClosed(wk.start,_ppYmd(till),data.closed);
-  return (data.reports||[]).filter(function(r){return String(r.homework||'').trim()&&_ppPublished(r);}).map(function(r){var planned=_ppPlannedDue(r,data.due_lessons,nc);return Object.assign({},r,{_due:planned===undefined?_ppDueDate(r,sched,nc,cat):planned});});
+  return (data.reports||[]).filter(function(r){return String(r.homework||'').trim()&&_ppPublished(r);}).map(function(r){var evidence={},planned=_ppPlannedDue(r,data.due_lessons,nc,evidence),regular=_ppDueDate(r,sched,nc,cat);var useRegular=planned===undefined||(!evidence.anchored&&!!regular&&!!_ppReportCourse(r));var due=useRegular?regular:planned;return Object.assign({},r,{_due:due,_dueSource:due?(useRegular?'schedule':'plan'):'unknown'});});
 }
+function _ppAssignedToday(r){return r.date===getTodayStr()&&_ppPublished(r);}
 function _ppHasPending(r){return getTaskItems(r).some(function(item){return !isDone(taskKey(r,item));});}
 function _ppPastDue(r){return !!r._due&&r._due<getTodayStr();}
 function _ppDisplayDate(ymd){var d=new Date(ymd+'T00:00:00');return LANG==='ko'?(d.getMonth()+1)+'.'+String(d.getDate()).padStart(2,'0')+' ('+['일','월','화','수','목','금','토'][d.getDay()]+')':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()];}
 function _ppWeekGroups(items,wk){
   var shown=(items||[]).filter(function(r){return _ppPublished(r);});
-  return {carry:shown.filter(function(r){return r.date<wk.start&&r._due>=wk.start&&r._due<=wk.end&&r._due>=getTodayStr();}),fresh:shown.filter(function(r){return r.date>=wk.start&&r.date<=wk.end;})};
+  return {carry:shown.filter(function(r){return r.date<wk.start&&r._due>=wk.start&&r._due<=wk.end&&r._due>=getTodayStr();}),fresh:shown.filter(function(r){return r.date>=wk.start&&r.date<=wk.end;}).sort(function(a,b){return Number(_ppAssignedToday(b))-Number(_ppAssignedToday(a));})};
 }
 function _ppCardsHtml(items){
   var groups=_ppWeekGroups(items,_view.wk);
