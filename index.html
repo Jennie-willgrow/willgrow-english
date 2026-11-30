@@ -295,9 +295,9 @@ var _krHolidays = {
   "2026-05-24":"🪷 Buddha's Birthday",
   "2026-09-24":"🌕 Chuseok Eve","2026-09-25":"🌕 Chuseok","2026-09-26":"🌕 Chuseok",
   // ── 음력 2027 ──
-  "2027-02-05":"🎆 Seollal Eve","2027-02-06":"🎆 Seollal","2027-02-07":"🎆 Seollal",
+  "2027-02-06":"🎆 Seollal Eve","2027-02-07":"🎆 Seollal","2027-02-08":"🎆 Seollal",
   "2027-05-13":"🪷 Buddha's Birthday",
-  "2027-10-14":"🌕 Chuseok Eve","2027-10-15":"🌕 Chuseok","2027-10-16":"🌕 Chuseok"
+  "2027-09-14":"🌕 Chuseok Eve","2027-09-15":"🌕 Chuseok","2027-09-16":"🌕 Chuseok"
 };
 
 var _PP_MON  = ['January','February','March','April','May','June',
@@ -487,24 +487,38 @@ function _lpNorm(s){
   return String(s || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
 }
 
-// Server time is preferred. The database is the authority for release visibility.
-var _ppClock = null;
-function _ppNow(){return _ppClock ? _ppClock.epoch + (performance.now()-_ppClock.tick) : Date.now();}
-function _ppSyncClock(value){var epoch=Date.parse(value);if(Number.isFinite(epoch))_ppClock={epoch:epoch,tick:performance.now(),wall:Date.now()};}
+// Device time is used only to bootstrap the first week request, never to publish.
+var _ppClock=null;
+function _ppNow(){return _ppClock?_ppClock.epoch+performance.now()-_ppClock.tick:Date.now();}
+function _ppValidDate(date){if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;var t=Date.parse(date+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===date;}
+function _ppInstant(value){
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value)||!_ppValidDate(value.slice(0,10)))return NaN;
+  return Date.parse(value);
+}
+function _ppKstDay(epoch){return Number.isFinite(epoch)?new Date(epoch+32400000).toISOString().slice(0,10):'';}
+function _ppSyncClock(value){var epoch=_ppInstant(value);_ppClock=Number.isFinite(epoch)?{epoch:epoch,tick:performance.now(),wall:Date.now()}:null;}
+function _ppDay(row){
+  if(!row||!_ppValidDate(row.date))return null;
+  if(row.status==='scheduled'){var at=_ppInstant(row.release_at);if(_ppKstDay(at)===row.date)return {date:row.date,status:'scheduled',at:at};}
+  else if(['no_class','closed','missing_time','invalid_time','schedule_conflict','unconfirmed_change'].includes(row.status)&&row.release_at===null)return {date:row.date,status:row.status,at:null};
+  return null;
+}
+function _ppSameDay(a,b){return !!a&&!!b&&a.date===b.date&&a.status===b.status&&a.at===b.at;}
+function _ppPolicy(data,wk){
+  if(!data||data.release_policy!=='class_end_v1'||!Array.isArray(data.release_days))return null;
+  var today=_ppDay(data.today_release),days=Object.create(null);
+  if(!today||today.date!==_ppKstDay(_ppInstant(data.server_now)))return null;
+  for(var row of data.release_days){var day=_ppDay(row);if(!day||day.date<wk.start||day.date>wk.end||days[day.date])return null;days[day.date]=day;}
+  if(Object.keys(days).length!==7||(days[today.date]&&!_ppSameDay(today,days[today.date])))return null;
+  return {today:today,days:days};
+}
 function _ppPublished(r,now){
-  if(!r||!/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))return false;
-  var midnight=Date.parse(r.date+'T00:00:00Z');
-  if(!Number.isFinite(midnight)||new Date(midnight).toISOString().slice(0,10)!==r.date)return false;
-  return (now===undefined?_ppNow():now)>=Date.parse(r.date+'T15:00:00+09:00');
+  if(!_ppClock||!r||!_ppValidDate(r.date))return false;
+  var at=_ppInstant(r.release_at);return _ppKstDay(at)===r.date&&(now===undefined?_ppNow():now)>=at;
 }
+function _ppAllowedReport(r,policy){var day=r&&policy&&policy.days[r.date];return !!day&&day.status==='scheduled'&&day.at===_ppInstant(r.release_at);}
 function _ppDueToday(r){return !!r._due&&r._due===getTodayStr();}
-function getTodayStr(){
-  var d = new Date(_ppNow() + 9*60*60*1000);
-  var y = d.getUTCFullYear();
-  var m = String(d.getUTCMonth()+1).padStart(2,"0");
-  var day = String(d.getUTCDate()).padStart(2,"0");
-  return y+"-"+m+"-"+day;
-}
+function getTodayStr(){return _ppKstDay(_ppNow());}
 
 function _getHoliday(year, month, day){
   var mm = String(month+1).padStart(2,"0");
@@ -717,9 +731,7 @@ async function fetchWeek(no, weekStart){
       body: JSON.stringify({ p_no:no, p_week_start:weekStart })
     });
     if(!res.ok)return null;
-    var data=await res.json();
-    _ppSyncClock((data&&data.server_now)||res.headers.get('Date'));
-    return data;
+    return await res.json(); // Only the active primary request may set the clock or release context.
   } catch(e){ return null; }
 }
 
@@ -776,6 +788,8 @@ Object.assign(UI.ko,{timetable:'우리 반 시간표',showTimetable:'시간표 �
 Object.assign(UI.en,{timetable:'Class timetable',showTimetable:'View timetable',hideTimetable:'Hide timetable',timetableNote:'Your regular class timetable for the selected week. All times are Korea Standard Time.',noTimetable:'No timetable is registered.',periodUnknown:'TBA',lesson:'Lesson',today:'TODAY',closedLesson:'No class',specialLesson:'Special lesson · regular class changed (check academy notice for details)',changedLesson:'Class changed'});
 Object.assign(UI.ko,{assignedToday:'오늘 받은 숙제',planBasis:'레슨플랜 기준',scheduleBasis:'정규 시간표 기준'});
 Object.assign(UI.en,{assignedToday:'ASSIGNED TODAY',planBasis:'Lesson-plan date',scheduleBasis:'Regular timetable'});
+Object.assign(UI.ko,{upcoming:'다가오는 숙제',upcomingHelp:'아직 끝내지 않은 숙제 중 가장 가까운 마감일의 숙제예요.',releaseConfig:'숙제 공개 설정을 확인해야 합니다.',releaseTime:'수업 종료 시간 확인이 필요합니다.'});
+Object.assign(UI.en,{upcoming:'Upcoming homework',upcomingHelp:'Unfinished homework with the nearest eligible due date.',releaseConfig:'Homework release settings need to be checked.',releaseTime:'The class end time needs to be confirmed.'});
 function tr(k){return UI[LANG][k]||UI.ko[k]||k;}
 var ITEM_KO={'TEST':'시험','Test':'시험','Student Book':'학생용 교재','Workbook':'워크북','Workbook A':'워크북 A','Workbook B':'워크북 B','Alphabet Writing':'알파벳 쓰기','Writing Factory':'쓰기 교재','Storybook':'스토리북','Study Guide':'학습 가이드','Online':'온라인 학습','Handybook':'핸디북','Translation':'해석','Etc':'기타 숙제'};
 var SUB_KO={'Spelling':'철자','Meaning':'뜻','Speaking':'말하기','Word Meaning':'단어 뜻'};
@@ -800,8 +814,8 @@ function _ppHeadHtml(className,label){var active=_view.type!=='login'&&NOW;var t
 function _ppCard(r){var assignedToday=_ppAssignedToday(r);var dueToday=_ppDueToday(r)&&_ppHasPending(r),pastDue=_ppPastDue(r);var d=new Date(r.date+'T00:00:00'),pl=plTextToItems(r.homework||''),f=pl?PLANNER_FORMS[pl.formKey]:null;var title=pl&&pl.lessonName?pl.lessonName:(r.book||tr('homework'));var sub=pl&&r.book?r.book:(f?f.course:'');var items=getTaskItems(r);var rows=items.map(function(item){var key=taskKey(r,item),done=isDone(key),name=item.label?itemLabel(item.label):tr('task');return "<label class='task-row"+(done?' is-done':'')+"'><input class='task-checkbox' type='checkbox' data-task-key='"+key+"' "+(done?'checked ':'')+"onchange='toggleTask(this)'><span class='task-content'><span class='task-label'>"+_plEsc(name)+(LANG==='ko'&&ITEM_KO[item.label]?"<span class='task-original' lang='en'>"+_plEsc(item.label)+"</span>":'')+"</span><span class='task-text'>"+_plEsc(item.value)+"</span>"+(item.subs.length?"<span class='hw-chips'>"+item.subs.map(function(x){return "<span class='hw-chip'>"+_plEsc(subLabel(x))+"</span>";}).join('')+"</span>":'')+"</span></label>";}).join('');var due='';if(r._due){var dd=new Date(r._due+'T00:00:00');var value=LANG==='ko'?(dd.getMonth()+1)+'.'+String(dd.getDate()).padStart(2,'0')+' ('+['일','월','화','수','목','금','토'][dd.getDay()]+')':dd.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dd.getDay()];due="<div class='due'><span class='due-caption'>"+tr(pastDue?'pastDue':dueToday?'dueToday':'due')+"</span><time class='due-value' datetime='"+_plEsc(r._due)+"'>"+value+"</time>"+(r._dueSource==='plan'||r._dueSource==='schedule'?"<span class='due-basis'>"+tr(r._dueSource==='plan'?'planBasis':'scheduleBasis')+"</span>":'')+"</div>";}else due="<div class='due-note'>"+tr('noDue')+"</div>";var n=items.filter(function(item){return isDone(taskKey(r,item));}).length;return "<article class='hw-card"+(assignedToday?' is-assigned-today':'')+(pastDue?' is-past-due':dueToday?' is-due-today':'')+"'><header class='hw-header'><div>"+(assignedToday?"<span class='assigned-today-badge'>"+tr('assignedToday')+"</span>":'')+"<h3 class='lesson-title'>"+_plEsc(title)+"</h3><div class='lesson-sub assigned-date'>"+tr('assigned')+" <time datetime='"+_plEsc(r.date)+"'>"+_plEsc(_ppDisplayDate(r.date))+"</time></div>"+(sub?"<div class='lesson-sub'>"+_plEsc(sub)+"</div>":'')+"</div>"+due+"</header>"+(_view.wk&&r._due>_view.wk.end&&r._due>=getTodayStr()?"<div class='advance-note'>"+tr('advance')+"</div>":'')+"<div class='hw-body'>"+rows+"</div><div class='card-progress'><span class='card-progress-text'>"+donePhrase(n,items.length)+"</span><progress value='"+n+"' max='"+(items.length||1)+"' aria-label='"+donePhrase(n,items.length)+"'></progress></div></article>";}
 function renderKids(){var box=document.getElementById('kids');if(!KIDS.length){box.style.display='none';return;}box.style.display='flex';box.innerHTML=KIDS.map(function(k,i){return "<button class='"+(k.no===NOW?'on':'')+"' aria-pressed='"+(k.no===NOW)+"' onclick=\"pick('"+String(k.no).replace(/[^0-9]/g,'')+"')\">"+_plEsc(k.cls||tr('savedId')+' '+(i+1))+"</button>";}).join('')+"<button class='add' onclick='showLogin(true)'>"+tr('add')+"</button><button class='add remove-kid' onclick='forget()'>"+tr('remove')+"</button>";}
 function forget(){if(!NOW)return;if(!confirm(tr('removeConfirm').replace(/\\n/g,'\n')))return;delete _done.owners[ownerKey()];writeDoneStore();KIDS=KIDS.filter(function(k){return k.no!==NOW;});kidsSet(KIDS);NOW=KIDS.length?KIDS[0].no:'';OFFSET=0;NOW?load():showLogin(false);}
-function showLogin(adding){++_loadVersion;_view={type:'login',adding:!!adding,data:null,wk:null,items:[]};document.title=tr('loginPageTitle');applyChromeLanguage();document.getElementById('nav').style.display='none';document.getElementById('page').innerHTML='';document.getElementById('head').innerHTML=headHtml('WILLGROW','');var lb=document.getElementById('loginBox');lb.style.display='';lb.innerHTML="<section class='login' aria-labelledby='loginTitle'><div class='login-intro'><span class='section-no' aria-hidden='true'>01 /</span><h2 id='loginTitle'>"+tr('loginTitle')+"</h2><p>"+tr('loginDesc')+"</p></div><form class='login-panel' onsubmit='event.preventDefault();tryNo()'><label class='login-label' for='noIn'>"+tr('studentNo')+"<span>"+tr('digits')+"</span></label><input id='noIn' inputmode='numeric' pattern='[0-9]{6}' maxlength='6' autocomplete='off' placeholder='000000' aria-describedby='noErr privacyNote' required><div id='noErr' class='login-error' role='alert'></div><button id='loginSubmit' class='login-submit' type='submit'><span>"+tr('view')+"</span><span aria-hidden='true'>↗</span></button><p class='privacy-note' id='privacyNote'>"+tr('privacy')+"</p>"+(adding&&KIDS.length?"<button class='cancel-add' type='button' onclick='cancelAdd()'>"+tr('back')+"</button>":'')+"</form></section>";document.getElementById('kids').style.display='none';}
-async function tryNo(){var input=document.getElementById('noIn'),v=String(input?input.value:'').replace(/[^0-9]/g,''),err=document.getElementById('noErr'),button=document.getElementById('loginSubmit');if(v.length!==6){err.textContent=tr('invalid');input.setAttribute('aria-invalid','true');return;}input.removeAttribute('aria-invalid');button.disabled=true;err.textContent=tr('checking');var data=await fetchWeek(v,_ppWeekRange(0).start);if(!document.contains(err))return;button.disabled=false;if(!data||!data.class_name){err.textContent=tr('unknown');return;}KIDS=KIDS.filter(function(k){return k.no!==v;});KIDS.unshift({no:v,cls:data.class_name});kidsSet(KIDS);NOW=v;OFFSET=0;document.getElementById('loginBox').style.display='none';load(data);}
+function showLogin(adding){++_loadVersion;clearTimeout(_ppBoundaryTimer);_view={type:'login',adding:!!adding,data:null,wk:null,items:[]};document.title=tr('loginPageTitle');applyChromeLanguage();document.getElementById('nav').style.display='none';document.getElementById('page').innerHTML='';document.getElementById('head').innerHTML=headHtml('WILLGROW','');var lb=document.getElementById('loginBox');lb.style.display='';lb.innerHTML="<section class='login' aria-labelledby='loginTitle'><div class='login-intro'><span class='section-no' aria-hidden='true'>01 /</span><h2 id='loginTitle'>"+tr('loginTitle')+"</h2><p>"+tr('loginDesc')+"</p></div><form class='login-panel' onsubmit='event.preventDefault();tryNo()'><label class='login-label' for='noIn'>"+tr('studentNo')+"<span>"+tr('digits')+"</span></label><input id='noIn' inputmode='numeric' pattern='[0-9]{6}' maxlength='6' autocomplete='off' placeholder='000000' aria-describedby='noErr privacyNote' required><div id='noErr' class='login-error' role='alert'></div><button id='loginSubmit' class='login-submit' type='submit'><span>"+tr('view')+"</span><span aria-hidden='true'>↗</span></button><p class='privacy-note' id='privacyNote'>"+tr('privacy')+"</p>"+(adding&&KIDS.length?"<button class='cancel-add' type='button' onclick='cancelAdd()'>"+tr('back')+"</button>":'')+"</form></section>";document.getElementById('kids').style.display='none';}
+async function tryNo(){var input=document.getElementById('noIn'),v=String(input?input.value:'').replace(/[^0-9]/g,''),err=document.getElementById('noErr'),button=document.getElementById('loginSubmit');if(v.length!==6){err.textContent=tr('invalid');input.setAttribute('aria-invalid','true');return;}input.removeAttribute('aria-invalid');button.disabled=true;err.textContent=tr('checking');var requestedStart=_ppWeekRange(0).start;var data=await fetchWeek(v,requestedStart);if(!document.contains(err))return;button.disabled=false;if(!data||!data.class_name){err.textContent=tr('unknown');return;}KIDS=KIDS.filter(function(k){return k.no!==v;});KIDS.unshift({no:v,cls:data.class_name});kidsSet(KIDS);NOW=v;OFFSET=0;document.getElementById('loginBox').style.display='none';load(data,requestedStart);}
 
 var _ppTimetableOpen=false;
 // Same documented default period times as the teacher app; stored slot times take priority.
@@ -884,7 +898,8 @@ function _ppContactHtml(){
   var newsIcon="<svg class='academy-contact-icon' aria-hidden='true' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><rect x='4' y='3' width='16' height='18' rx='1'/><path d='M8 8h8M8 12h8M8 16h5'/></svg>";
   return "<section class='academy-contact' aria-labelledby='academyContactTitle'><div class='academy-contact-head'><h2 id='academyContactTitle'>"+(ko?'학원 안내':'Contact the academy')+"</h2><p>"+(ko?'윌그로우어학원 철산캠퍼스':'WILLGROW Cheolsan Campus')+"</p></div><div class='academy-contact-grid'><a class='academy-contact-card' href='tel:050714272415' aria-label='"+(ko?'전화 문의 '+phone+' (전화앱 연결)':'Call the academy at '+phone)+"'><span class='academy-contact-title'>"+phoneIcon+(ko?'전화 문의':'Call us')+"</span><span class='academy-contact-detail'>"+phone+"</span><span class='academy-contact-help'>"+(ko?'휴대폰 전화앱으로 연결':'Opens your phone app')+"</span></a><a class='academy-contact-card' href='"+news+"' target='_blank' rel='noopener noreferrer' aria-label='"+(ko?'학원 소식 보기 (새 창)':'Academy news (opens in a new tab)')+"'><span class='academy-contact-title'>"+newsIcon+(ko?'학원 소식 보기':'Academy news')+"</span><span class='academy-contact-detail'>"+(ko?'네이버 플레이스':'NAVER Place')+"</span><span class='academy-contact-help'>"+(ko?'학원 소식 확인 · 새 창':'Read our updates · New tab')+"</span></a></div></section>";
 }
-function renderView(){if(_view.type==='login'){showLogin(_view.adding);return;}applyChromeLanguage();document.getElementById('loginBox').style.display='none';document.getElementById('nav').style.display='';document.getElementById('head').innerHTML=headHtml(_view.className,weekLabel(_view.wk));document.getElementById('weekRange').textContent=weekLabel(_view.wk);renderKids();document.title=(_view.className?_view.className+' · ':'')+tr('pageTitle');var page=document.getElementById('page');page.setAttribute('aria-busy',String(_view.type==='loading'));if(_view.type==='loading'){page.innerHTML="<div class='msg' role='status'><div class='loading-mark' aria-hidden='true'></div>"+tr('loading')+"</div>";return;}if(_view.type==='error'){page.innerHTML="<div class='msg' role='alert'><strong class='msg-title'>"+tr('errorTitle')+"</strong>"+tr('unknown')+"<br><button onclick='load()'>"+tr('retry')+"</button></div>";return;}_view.items=(_view.items||[]).filter(function(r){return _ppPublished(r);});var timetableHtml=_ppTimetableHtml(),learningHtml=_ppLearningHtml(),contactHtml=_ppContactHtml();if(!_view.items.length&&!_view.carryError){page.innerHTML=timetableHtml+learningHtml+contactHtml;return;}page.innerHTML=timetableHtml+learningHtml+(_view.carryError?"<div class='carry-warning' role='alert'>"+tr('carryError')+" <button type='button' onclick='load()'>"+tr('retry')+"</button></div>":'')+"<div class='list-heading'><h2>"+tr('lessons')+"</h2><span id='completionCount' class='completion-count'></span></div><p class='check-guide'><span class='guide-main'>"+tr('checkHelp')+"</span>"+tr('deviceNote')+(LANG==='en'?"<span class='original-note'>"+tr('originalNote')+"</span>":'')+"</p><div id='storageWarning' class='storage-warning' role='alert'></div><div id='ppPage'>"+_ppCardsHtml(_view.items)+"</div><span id='completionStatus' class='completion-status' role='status' aria-live='polite'></span>"+contactHtml;updateProgress();}
+function _ppReleaseWarning(){var p=_view.policy,k=!p||_view.policyError?'releaseConfig':null;var needs=p&&['missing_time','invalid_time','schedule_conflict','unconfirmed_change'].includes(p.today.status);return (k||needs)?"<div class='carry-warning' role='status'>"+[k?tr(k):'',needs?tr('releaseTime'):''].filter(Boolean).join(' ')+" <button type='button' onclick='load()'>"+tr('retry')+"</button></div>":'';}
+function renderView(){if(_view.type==='login'){showLogin(_view.adding);return;}applyChromeLanguage();document.getElementById('loginBox').style.display='none';document.getElementById('nav').style.display='';document.getElementById('head').innerHTML=headHtml(_view.className,weekLabel(_view.wk));document.getElementById('weekRange').textContent=weekLabel(_view.wk);renderKids();document.title=(_view.className?_view.className+' · ':'')+tr('pageTitle');var page=document.getElementById('page');page.setAttribute('aria-busy',String(_view.type==='loading'));if(_view.type==='loading'){page.innerHTML="<div class='msg' role='status'><div class='loading-mark' aria-hidden='true'></div>"+tr('loading')+"</div>";return;}if(_view.type==='error'){page.innerHTML="<div class='msg' role='alert'><strong class='msg-title'>"+tr('errorTitle')+"</strong>"+tr('unknown')+"<br><button onclick='load()'>"+tr('retry')+"</button></div>";return;}_view.items=(_view.items||[]).filter(function(r){return _ppPublished(r);});var timetableHtml=_ppTimetableHtml(),learningHtml=_ppLearningHtml(),contactHtml=_ppContactHtml();var warning=_ppReleaseWarning(),cards=_ppCardsHtml(_view.items);if(!cards&&!_view.carryError){page.innerHTML=timetableHtml+learningHtml+warning+contactHtml;return;}page.innerHTML=timetableHtml+learningHtml+warning+(_view.carryError?"<div class='carry-warning' role='alert'>"+tr('carryError')+" <button type='button' onclick='load()'>"+tr('retry')+"</button></div>":'')+"<div class='list-heading'><h2>"+tr('lessons')+"</h2><span id='completionCount' class='completion-count'></span></div><p class='check-guide'><span class='guide-main'>"+tr('checkHelp')+"</span>"+tr('deviceNote')+(LANG==='en'?"<span class='original-note'>"+tr('originalNote')+"</span>":'')+"</p><div id='storageWarning' class='storage-warning' role='alert'></div><div id='ppPage'>"+cards+"</div><span id='completionStatus' class='completion-status' role='status' aria-live='polite'></span>"+contactHtml;updateProgress();}
 // Include earlier homework due within the selected week while its deadline has not passed.
 // Existing due-date calculation searches up to 35 days; five earlier weeks cover it.
 function _ppReportId(r){return JSON.stringify([r.id||r.report_id||'',r.date,r.period||'',r.book||'',r.homework||'']);}
@@ -911,12 +926,12 @@ function _ppPlannedDue(r,plans,nc,evidence){
   }
   return null;
 }
-function _ppPrepared(data,wk){
+function _ppPrepared(data,wk,policy){
   var sched=(data.schedule||[]).map(function(x){return {weekday:x.weekday,period:x.period,textbookId:x.textbook_id||'',section:x.section||'',subject:x.subject||'',effectiveFrom:x.effective_from||''};});
   var cat={};(data.books||[]).forEach(function(b){cat[b.id]=b.name;});
   var till=new Date(wk.end+'T00:00:00');till.setDate(till.getDate()+35);
   var nc=buildClosed(wk.start,_ppYmd(till),data.closed);
-  return (data.reports||[]).filter(function(r){return String(r.homework||'').trim()&&_ppPublished(r);}).map(function(r){var evidence={},planned=_ppPlannedDue(r,data.due_lessons,nc,evidence),regular=_ppDueDate(r,sched,nc,cat);var useRegular=planned===undefined||(!evidence.anchored&&!!regular&&!!_ppReportCourse(r));var due=useRegular?regular:planned;return Object.assign({},r,{_due:due,_dueSource:due?(useRegular?'schedule':'plan'):'unknown'});});
+  return (data.reports||[]).filter(function(r){return _ppAllowedReport(r,policy)&&String(r.homework||'').trim()&&_ppPublished(r);}).map(function(r){var evidence={},planned=_ppPlannedDue(r,data.due_lessons,nc,evidence),regular=_ppDueDate(r,sched,nc,cat);var useRegular=planned===undefined||(!evidence.anchored&&!!regular&&!!_ppReportCourse(r));var due=useRegular?regular:planned;return Object.assign({},r,{_due:due,_dueSource:due?(useRegular?'schedule':'plan'):'unknown'});});
 }
 function _ppAssignedToday(r){return r.date===getTodayStr()&&_ppPublished(r);}
 function _ppHasPending(r){return getTaskItems(r).some(function(item){return !isDone(taskKey(r,item));});}
@@ -925,49 +940,72 @@ function _ppDisplayDate(ymd){var d=new Date(ymd+'T00:00:00');return LANG==='ko'?
 function _ppCarryPriority(r){return _ppDueToday(r)?(_ppHasPending(r)?2:1):0;}
 function _ppWeekGroups(items,wk){
   var shown=(items||[]).filter(function(r){return _ppPublished(r);});
-  return {carry:shown.filter(function(r){return r.date<wk.start&&r._due>=wk.start&&r._due<=wk.end&&r._due>=getTodayStr();}).sort(function(a,b){return _ppCarryPriority(b)-_ppCarryPriority(a);}),fresh:shown.filter(function(r){return r.date>=wk.start&&r.date<=wk.end;}).sort(function(a,b){return Number(_ppAssignedToday(b))-Number(_ppAssignedToday(a));})};
+  var today=getTodayStr(),p=_view.policy,upcoming=[];
+  if(OFFSET===0&&p&&p.today.date===today){
+    var d=p.today,ended=d.status==='scheduled'&&_ppNow()>=d.at,free=d.status==='closed'||d.status==='no_class';
+    var eligible=shown.filter(function(r){
+      if(!_ppHasPending(r)||!r._due)return false;
+      if(ended||free)return r._due>today;
+      // An unresolved end time must not roll today's priority forward.
+      return d.status==='scheduled'?r._due>=today:r._due===today;
+    });
+    var nearest=eligible.reduce(function(min,r){return min===null||r._due<min?r._due:min;},null);
+    upcoming=eligible.filter(function(r){return r._due===nearest;});
+  }
+  var promoted=new Set(upcoming.map(_ppReportId));shown=shown.filter(function(r){return !promoted.has(_ppReportId(r));});
+  return {upcoming:upcoming,carry:shown.filter(function(r){return r.date<wk.start&&r._due>=wk.start&&r._due<=wk.end&&r._due>=getTodayStr();}).sort(function(a,b){return _ppCarryPriority(b)-_ppCarryPriority(a);}),fresh:shown.filter(function(r){return r.date>=wk.start&&r.date<=wk.end;}).sort(function(a,b){return Number(_ppAssignedToday(b))-Number(_ppAssignedToday(a));})};
 }
 function _ppCardsHtml(items){
   var groups=_ppWeekGroups(items,_view.wk);
   function section(name,help,rows){if(!rows.length)return '';return "<section class='homework-group'><div class='group-head'><h2>"+tr(name)+" <span>"+rows.length+"</span></h2><p>"+tr(help)+"</p></div><div class='homework-grid'>"+rows.map(_ppCard).join('')+"</div></section>";}
-  return section('carryHeading','carryHelp',groups.carry)+section(OFFSET===0?'freshHeading':'selectedFreshHeading','freshHelp',groups.fresh);
+  return section('upcoming','upcomingHelp',groups.upcoming)+section('carryHeading','carryHelp',groups.carry)+section(OFFSET===0?'freshHeading':'selectedFreshHeading','freshHelp',groups.fresh);
 }
 
-async function load(pre){
-  var version=++_loadVersion;if(!NOW){showLogin(false);return;}
-  var no=NOW,offset=OFFSET,wk=_ppWeekRange(offset),remembered=KIDS.filter(function(k){return k.no===no;})[0];
-  _view={type:'loading',className:remembered?remembered.cls:'',wk:wk,items:[],data:null};renderView();
-  var data=(pre&&offset===0)?pre:await fetchWeek(no,wk.start);
+async function load(pre,preStart){
+  var version=++_loadVersion;clearTimeout(_ppBoundaryTimer);if(!NOW){showLogin(false);return;}
+  var no=NOW,offset=OFFSET,wk=_ppWeekRange(offset),remembered=KIDS.find(function(k){return k.no===no;});
+  _view={type:'loading',className:remembered?remembered.cls:'',wk:wk,items:[],policy:null};renderView();
+  var data=(pre&&offset===0&&preStart===wk.start)?pre:await fetchWeek(no,wk.start);
   if(version!==_loadVersion)return;
   if(!data||!data.class_name){_view.type='error';renderView();return;}
-  // Server time can move a device with an incorrect date into a different week.
-  if(_ppWeekRange(offset).start!==wk.start){return load();}
+  _ppSyncClock(data.server_now);
+  if(_ppClock&&_ppWeekRange(offset).start!==wk.start)return load();
   KIDS.forEach(function(k){if(k.no===no)k.cls=data.class_name;});kidsSet(KIDS);
-  var dataBoundary=_ppCurrentBoundary();
-  var list=_ppPrepared(data,wk).filter(function(r){return r.date>=wk.start&&r.date<=wk.end;}),carryError=false;
-  {
+  var policy=_ppPolicy(data,wk),boundary=_ppCurrentBoundary(policy),list=[],carryError=false,policyError=false;
+  // A malformed envelope fails closed. An invalid report cannot suppress other valid work.
+  function prepare(payload,range,p){if((payload.reports||[]).some(function(r){return !_ppAllowedReport(r,p);}))policyError=true;return _ppPrepared(payload,range,p);}
+  if(policy&&_ppClock){
+    list=prepare(data,wk,policy);
     var previous=await Promise.all([1,2,3,4,5].map(async function(n){var range=_ppWeekRange(offset-n);return {range:range,data:await fetchWeek(no,range.start)};}));
     if(version!==_loadVersion)return;
     previous.forEach(function(x){
       if(!x.data||x.data.class_name!==data.class_name){carryError=true;return;}
-      list=list.concat(_ppPrepared(x.data,x.range).filter(function(r){return r.date<wk.start&&r._due>=wk.start&&r._due<=wk.end&&r._due>=getTodayStr();}));
+      var prior=_ppPolicy(x.data,x.range);
+      if(!prior||!_ppSameDay(prior.today,policy.today)){policyError=true;carryError=true;return;}
+      list=list.concat(prepare(x.data,x.range,prior).filter(function(r){return r.date<wk.start&&r._due>=wk.start&&(offset===0||r._due<=wk.end)&&r._due>=getTodayStr();}));
     });
+    if(boundary!==_ppCurrentBoundary(policy)||_ppWeekRange(offset).start!==wk.start)return load();
   }
-  if(dataBoundary!==_ppCurrentBoundary()||_ppWeekRange(offset).start!==wk.start){return load();}
   var seen=new Set();list=list.filter(function(r){var key=_ppReportId(r);if(seen.has(key))return false;seen.add(key);return true;});
-  _view={type:'data',className:data.class_name,wk:wk,items:list,data:null,timetable:_ppTimetableData(data,wk),carryError:carryError};renderView();
-  _ppBoundaryKey=_ppCurrentBoundary();_ppScheduleBoundary();
+  _view={type:'data',className:data.class_name,wk:wk,items:list,policy:policy,policyError:policyError,timetable:_ppTimetableData(data,wk),carryError:carryError};renderView();
+  _ppBoundaryKey=_ppCurrentBoundary(policy);_ppScheduleBoundary();
 }
 var _ppBoundaryTimer=null,_ppBoundaryKey='';
-function _ppCurrentBoundary(){return getTodayStr()+'|'+(_ppNow()>=Date.parse(getTodayStr()+'T15:00:00+09:00')?'released':'waiting');}
+function _ppCurrentBoundary(policy,when){var now=when===undefined?_ppNow():when,day=_ppKstDay(now),d=policy&&policy.today;return day+'|'+(d&&d.date===day&&d.status==='scheduled'?(now>=d.at?'released':'waiting'):d?d.status:'unknown');}
 function _ppScheduleBoundary(){
-  clearTimeout(_ppBoundaryTimer);
-  if(!NOW||_view.type==='login')return;
-  var now=_ppNow(),date=getTodayStr(),release=Date.parse(date+'T15:00:00+09:00');
-  var next=now<release?release:Date.parse(date+'T00:00:00+09:00')+86400000;
-  _ppBoundaryTimer=setTimeout(function(){if(NOW&&_view.type!=='login')load();},Math.max(100,next-now+100));
+  clearTimeout(_ppBoundaryTimer);if(!_ppClock||!NOW||_view.type!=='data')return;
+  var now=_ppNow(),date=_ppKstDay(now),p=_view.policy,d=p&&p.today,version=_loadVersion;
+  var next=Date.parse(date+'T00:00:00+09:00')+86400000;
+  if(d&&d.date===date&&d.status==='scheduled'&&d.at>now)next=Math.min(next,d.at);
+  _ppBoundaryTimer=setTimeout(function(){if(version===_loadVersion&&NOW&&_view.type==='data')load();},Math.max(1,Math.ceil(next-now)));
 }
-function _ppResume(){if(document.visibilityState==='hidden'||!NOW||_view.type==='login'||_view.type==='loading')return;if(_ppBoundaryKey!==_ppCurrentBoundary()||!_ppClock||Math.abs(Date.now()-_ppClock.wall)>60000)load();else _ppScheduleBoundary();}
+function _ppResume(){
+  if(document.visibilityState==='hidden'||!NOW||_view.type==='login'||_view.type==='loading')return;
+  // On some devices performance.now() pauses in sleep. Wall-clock elapsed time
+  // may prompt a server reload, but never unlocks a card or sets the clock.
+  var elapsed=_ppClock?Date.now()-_ppClock.wall:0;
+  if(!_ppClock||Math.abs(elapsed)>60000||_ppBoundaryKey!==_ppCurrentBoundary(_view.policy)||_ppBoundaryKey!==_ppCurrentBoundary(_view.policy,_ppClock.epoch+elapsed))load();else _ppScheduleBoundary();
+}
 document.addEventListener('visibilitychange',_ppResume);window.addEventListener('focus',_ppResume);
 window.addEventListener('storage',function(e){if(e.key!==WG_DONE_KEY)return;_done=readDoneStore();if(_view.type==='data')renderView();});
 
