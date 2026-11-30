@@ -895,9 +895,10 @@ function _ppAssignedToday(r){return r.date===getTodayStr()&&_ppPublished(r);}
 function _ppHasPending(r){return getTaskItems(r).some(function(item){return !isDone(taskKey(r,item));});}
 function _ppPastDue(r){return !!r._due&&r._due<getTodayStr();}
 function _ppDisplayDate(ymd){var d=new Date(ymd+'T00:00:00');return LANG==='ko'?(d.getMonth()+1)+'.'+String(d.getDate()).padStart(2,'0')+' ('+['일','월','화','수','목','금','토'][d.getDay()]+')':d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' · '+['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()];}
+function _ppCarryPriority(r){return _ppDueToday(r)?(_ppHasPending(r)?2:1):0;}
 function _ppWeekGroups(items,wk){
   var shown=(items||[]).filter(function(r){return _ppPublished(r);});
-  return {carry:shown.filter(function(r){return r.date<wk.start&&r._due>=wk.start&&r._due<=wk.end&&r._due>=getTodayStr();}),fresh:shown.filter(function(r){return r.date>=wk.start&&r.date<=wk.end;}).sort(function(a,b){return Number(_ppAssignedToday(b))-Number(_ppAssignedToday(a));})};
+  return {carry:shown.filter(function(r){return r.date<wk.start&&r._due>=wk.start&&r._due<=wk.end&&r._due>=getTodayStr();}).sort(function(a,b){return _ppCarryPriority(b)-_ppCarryPriority(a);}),fresh:shown.filter(function(r){return r.date>=wk.start&&r.date<=wk.end;}).sort(function(a,b){return Number(_ppAssignedToday(b))-Number(_ppAssignedToday(a));})};
 }
 function _ppCardsHtml(items){
   var groups=_ppWeekGroups(items,_view.wk);
