@@ -247,12 +247,12 @@ var PLANNER_FORMS = {
   },
 
   /* ── Junior High ──
-     중학생은 영역이 달라도 양식이 모두 같아서 하나로 둡니다.
+     TEMS는 입력 항목을 공유하고, 선택한 파트를 제목에 명시합니다. 기존 Junior High 제목은 읽기 호환용입니다.
      TEST 두 줄 + 자유롭게 적는 다섯 줄.
      free:true 인 줄은 칸 하나에 그냥 적기만 하면 됩니다. */
   tems: {
-    course:'Junior High', category:'Junior High', accent:'#1E2218',
-    lessons:['Junior High'],
+    course:'TEMS', category:'TEMS', accent:'#1E2218',
+    lessons:['TEMS Grammar','TEMS Reading','TEMS Production','Junior High'],
     items:[
       {key:'t1',label:'TEST'},
       {key:'t2',label:'TEST'},
@@ -545,9 +545,15 @@ function _ppNameMatch(a,b){
 // Read the lesson identity independently of the display-form parser.
 function _ppIdentityNames(r){
   var head=String(r.homework||'').match(/^\s*\[([^\]\r\n]+)\]/),pl=plTextToItems(r.homework||'');
-  return Array.from(new Set([r.book,head&&head[1],pl&&pl.lessonName].map(_lpNorm).filter(Boolean)));
+  var titles=Array.from(new Set([head&&head[1],pl&&pl.lessonName].filter(Boolean)));
+  var names=[r.book];
+  titles.forEach(function(title){
+    var part={'TEMS Grammar':'Grammar','TEMS Reading':'Reading','TEMS Production':'Production'}[title];
+    if(part){ names.push('TEMS',part); } else { names.push(title); }
+  });
+  return Array.from(new Set(names.map(_lpNorm).filter(Boolean)));
 }
-function _ppKnownPart(name){return /^(grammar|reading|speaking|playhouse|storyclub|talktime|phonics|writing|listening)$/.test(_lpNorm(name));}
+function _ppKnownPart(name){return /^(grammar|reading|speaking|production|playhouse|storyclub|talktime|phonics|writing|listening)$/.test(_lpNorm(name));}
 function _ppSlotPart(x,cat){
   if(String(x.section||'').trim())return _lpNorm(x.section);
   var subject=String(x.subject||'').trim(),sn=_lpNorm(subject),bn=_lpNorm((cat||{})[x.textbookId]);
