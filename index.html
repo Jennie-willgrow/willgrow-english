@@ -25,6 +25,8 @@
 @media(max-width:540px){.brandbar{gap:10px}.brand-logo{width:139px}.brand-tools{gap:0}.lang-switch{padding:2px;gap:1px}.lang-switch button{min-width:39px;min-height:36px;padding:7px 8px;font-size:10px}.task-row{padding:15px 0;gap:11px;grid-template-columns:22px minmax(0,1fr)}.task-checkbox{width:22px;height:22px;margin-top:2px}.hw-body{padding:5px 17px 8px}.task-text{font-size:18px;line-height:1.7}.task-label{margin-bottom:5px;font-size:11px}.task-original{font-size:10px}.card-progress{margin:0 18px 16px}.list-heading h2{font-size:14px}.check-guide{font-size:11px;margin-bottom:16px}.completion-count{font-size:12px!important}.lang-en .hero-info h1{font-size:25px}.lang-en .hero-desc{font-size:12px}.lang-en .nav button{padding:10px 8px;font-size:11px}.lang-en .nav-arr{margin:0 2px}.lang-en .kids button.add{font-size:10px}.lang-en .date-bottom{font-size:9px}.lang-en .due{gap:8px}.lang-en .due-value{font-size:11px}}
 
 
+/* Independent future plans reuse the existing weekday grid without changing its controls. */
+.upcoming-summary{cursor:pointer;list-style:none;min-height:66px}.upcoming-summary::-webkit-details-marker{display:none}.upcoming-summary:focus-visible{outline:3px solid #575d59;outline-offset:-4px}.upcoming-disclosure{width:8px;height:8px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);margin-right:4px;flex-shrink:0}.upcoming-timetable[open] .upcoming-disclosure{transform:rotate(225deg)}.upcoming-plan+.upcoming-plan{margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}.upcoming-plan-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px}.upcoming-plan-head h3{font-size:14px;line-height:1.6;margin:0;font-weight:750}.upcoming-plan-head time{font-variant-numeric:tabular-nums}.upcoming-status{font-size:11px;line-height:1.5;font-weight:700;border:1px solid #d4c59d;background:#faf7ec;color:#70571e;padding:5px 8px;max-width:100%;overflow-wrap:anywhere}.upcoming-status.confirmed{border-color:#c4d6aa;background:#eff5e8;color:#365b28}
 /* Editorial timetable: matches the app's charcoal, paper and lime palette. */
 .timetable{margin:18px 0 28px;border:1px solid var(--line);border-radius:2px;background:var(--paper);overflow:hidden}
 .timetable-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;position:relative}
@@ -260,6 +262,17 @@ var PLANNER_FORMS = {
       {key:'f2',label:'',free:true},
       {key:'f3',label:'',free:true},
       {key:'f4',label:'',free:true},
+      {key:'f5',label:'',free:true}
+    ]
+  },
+
+  listening: {
+    course:'Listening', category:'Listening', accent:'#1E2218',
+    lessons:['Listening'],
+    items:[
+      {key:'t1',label:'TEST'},{key:'t2',label:'TEST'},
+      {key:'f1',label:'',free:true},{key:'f2',label:'',free:true},
+      {key:'f3',label:'',free:true},{key:'f4',label:'',free:true},
       {key:'f5',label:'',free:true}
     ]
   },
@@ -613,13 +626,27 @@ var _ppCourseRules=[
   {series:'bricksreading',name:/^bricksreading/,parts:['reading'],defaultPart:'reading'},
   {series:'handinhand',course:'handinhand-englishtime',name:/^handinhand(?:[0-9]|$)/,parts:[],defaultPart:'course'},
   {series:'englishtime',course:'handinhand-englishtime',name:/^englishtime(?:[0-9]|$)/,parts:[],defaultPart:'course'},
-  {series:'soundsgreat',name:/^soundsgreat(?:[0-9]|$)/,parts:['phonics'],defaultPart:'phonics'}
+  {series:'soundsgreat',name:/^soundsgreat(?:[0-9]|$)/,parts:['phonics'],defaultPart:'phonics'},
+  // Actual LISTEN catalog: Listening + NE/Visang 듣기모의고사; local resource names also supported.
+  {series:'listening',name:/^(?:(?:listening)?(?:ne|visang)듣기모의고사|(?:ne)?능률(?:중학)?(?:영어)?듣기모의고사|(?:비상교육|비상)(?:중학)?(?:영어)?듣기모의고사|(?:마더텅|mothertongue).*(?:듣기|listening)|(?:ne|visang)?listening(?:[0-9]|$))/,parts:['listening'],defaultPart:'listening'}
 ];
 function _ppSeriesKey(book){
   var n=_lpNorm(book),hits=_ppCourseRules.filter(function(rule){return rule.name.test(n);});
   return hits.length===1?hits[0].series:'';
 }
-function _ppPartToken(name){var n=_lpNorm(name),m=n.match(/[0-9](grammar|reading|speaking|playhouse|storyclub|talktime)$/);if(!m)m=n.match(/^tems[0-9]+[a-z]?(grammar|reading|production)$/);return _ppKnownPart(n)?n:(m?m[1]:'');}
+function _ppIdentityParts(name){
+  var n=_lpNorm(name),parts=n.match(/grammar|reading|speaking|production|playhouse|storyclub|talktime|phonics|writing|listening/g)||[];
+  var family=_ppSeriesKey(name);
+  if(!family)parts=parts.filter(function(p){return new RegExp('(^|[^a-z])'+p+'([^a-z]|$)','i').test(String(name||''));});
+  if(family==='listening')parts.push('listening');
+  return Array.from(new Set(parts));
+}
+function _ppPartToken(name){var parts=_ppIdentityParts(name);return parts.length===1?parts[0]:'';}
+function _ppSlotCourseParts(slot,cat){
+  var parts=[(cat||{})[slot.textbookId],slot.subject,slot.section].reduce(function(all,name){return all.concat(_ppIdentityParts(name));},[]);
+  var explicit=_ppSlotPart(slot,cat);if(explicit)parts.push(explicit);
+  return Array.from(new Set(parts));
+}
 function _ppCourseFor(series,part){
   var rule=_ppCourseRules.find(function(x){return x.series===series;});
   if(!rule)return null;
@@ -629,21 +656,32 @@ function _ppCourseFor(series,part){
   if(!part)return rule.defaultPart?course+'|'+rule.defaultPart:null;
   return rule.parts.indexOf(part)>=0?course+'|'+part:null;
 }
-function _ppCourseKey(slot,cat){return _ppCourseFor(_ppSeriesKey((cat||{})[slot.textbookId]),_ppSlotPart(slot,cat))||'book:'+_ngBookKey(slot);}
+function _ppCourseKey(slot,cat){
+  var book=(cat||{})[slot.textbookId]||slot.subject,series=_ppSeriesKey(book),parts=_ppSlotCourseParts(slot,cat);
+  if(parts.length>1)return null;
+  var part=parts[0]||'';
+  // An explicit timetable Listening part can bridge different external book titles.
+  // A known non-Listening series (especially TEMS) can never be reclassified this way.
+  if(part==='listening'&&!series)return 'listening|listening';
+  if(series&&part&&!_ppCourseFor(series,part))return null;
+  return _ppCourseFor(series,part)||'book:'+_ngBookKey(slot);
+}
 function _ppReportCourse(r){
   var names=_ppIdentityNames(r),books=names.filter(function(n){return !_ppKnownPart(n);});
   if(!books.length)return null;
   var families=Array.from(new Set(books.map(_ppSeriesKey)));if(families.length!==1||!families[0])return null;
   // Two explicit, contradictory book names are not permission to invent an origin.
   if(books.some(function(a){return books.some(function(b){return !_ppNameMatch(a,b);});}))return null;
-  var parts=Array.from(new Set(names.map(_ppPartToken).filter(Boolean)));if(parts.length>1)return null;
+  var parts=Array.from(new Set(names.reduce(function(all,name){return all.concat(_ppIdentityParts(name));},[])));if(parts.length>1)return null;
   return _ppCourseFor(families[0],parts[0]||'');
 }
 function _ppOriginPartVerified(r,slot,cat){
-  var family=_ppSeriesKey((cat||{})[slot.textbookId]);
+  var family=_ppSeriesKey((cat||{})[slot.textbookId]||slot.subject),parts=_ppSlotCourseParts(slot,cat),reportParts=_ppIdentityParts(r.book);
+  if(parts.length>1||reportParts.length>1||!_ppCourseKey(slot,cat))return false;
+  if(reportParts.length&&parts.length&&reportParts[0]!==parts[0])return false;
   if(!/^(junior|star|galaxy|tems)$/.test(family))return true;
   // _ppFindSlot only accepts one distinct book/part on the report date.
-  return !!_ppCourseFor(family,_ppSlotPart(slot,cat));
+  return !!_ppCourseFor(family,parts[0]||'');
 }
 function _ppDueDate(r, sched, nc, cat){
   sched=(sched||[]).map(function(x){return Object.assign({},x,{section:_ppSlotPart(x,cat)});});
@@ -651,7 +689,10 @@ function _ppDueDate(r, sched, nc, cat){
   var wd0 = d0.getDay() || 7;
   var today = _ppSchedAt(sched, r.date).filter(function(x){ return Number(x.weekday) === wd0; });
   var me = _ppFindSlot(r, today, cat);
-  if(me&&!_ppOriginPartVerified(r,me,cat))me=null;
+  if(!_ppIdentityNames(r).length)return null;
+  if(me&&!_ppOriginPartVerified(r,me,cat))return null;
+  // Do not bypass an ambiguous on-date book identity with a report-only fallback.
+  if(!me&&today.some(function(x){return _ppIdentityNames(r).some(function(n){return _ppNameMatch(n,(cat||{})[x.textbookId])||_ppNameMatch(n,x.subject)||(_ppKnownPart(n)&&_ppSlotCourseParts(x,cat).indexOf(n)>=0);});}))return null;
   var key = me && (me.textbookId || me.subject) ? _ppCourseKey(me,cat) : _ppReportCourse(r);
   if(!key)return null;
 
@@ -890,6 +931,59 @@ function _ppTimetableHtml(){
   return "<section class='timetable' aria-labelledby='timetableTitle'><div class='timetable-head'><div><h2 class='timetable-title' id='timetableTitle'>"+tr('timetable')+"</h2>"+(dayNames?"<p class='timetable-days'>"+_plEsc(dayNames)+"</p>":'')+"</div><button id='timetableToggle' class='timetable-toggle' type='button' aria-expanded='"+_ppTimetableOpen+"' aria-controls='timetablePanel' onclick='_ppToggleTimetable()'>"+tr(_ppTimetableOpen?'hideTimetable':'showTimetable')+"</button></div><div id='timetablePanel' class='timetable-panel'"+(_ppTimetableOpen?'':' hidden')+"><p class='timetable-note'>"+tr('timetableNote')+(days.some(function(d){return d.rows.some(function(r){return _ppTimeData(r.startTime,r.endTime,r.period).source==='default';});})?(LANG==='ko'?' 시간이 미등록된 수업은 학원 기본 시간표 기준입니다.':' Lessons without stored times use the academy default timetable.'):'')+"</p>"+(cards?"<div class='timetable-grid' style='--timetable-columns:"+Math.min(days.length,7)+";--timetable-tablet-columns:"+Math.min(days.length,3)+"'>"+cards+"</div>":"<p class='timetable-empty'>"+tr('noTimetable')+"</p>")+"</div></section>";
 }
 
+// Upcoming plans are display-only. Never merge them into schedule, due_lessons or release policy.
+var _ppUpcomingOpen=false;
+function _ppUpcomingData(data){
+  if(!data||!Object.prototype.hasOwnProperty.call(data,'upcoming_schedules'))return null;
+  var input=data.upcoming_schedules;
+  if(!Array.isArray(input))return null;
+  if(!input.length)return {empty:true,plans:[]};
+  // Fail closed without a trusted date; a device clock must not classify a plan as future.
+  var today=_ppKstDay(_ppInstant(data.server_now));
+  if(!today)return null;
+  var dates=Object.create(null);
+  input.forEach(function(p){if(p&&typeof p.effective_from==='string')dates[p.effective_from]=(dates[p.effective_from]||0)+1;});
+  var plans=[];
+  input.forEach(function(p){
+    if(!p||!_ppValidDate(p.effective_from)||p.effective_from<=today||dates[p.effective_from]!==1||!['tentative','confirmed'].includes(p.status)||!Array.isArray(p.rows)||!p.rows.length)return;
+    var slots=Object.create(null),rows=[],invalid=false;
+    p.rows.forEach(function(r){
+      if(!r||!Number.isInteger(r.weekday)||r.weekday<1||r.weekday>7||!Number.isInteger(r.period)||r.period<1||r.period>12){invalid=true;return;}
+      var key=r.weekday+':'+r.period;
+      if(slots[key]){invalid=true;return;}slots[key]=true;
+      if(['start_time','end_time','book','section','subject','cover_url'].some(function(k){return typeof r[k]!=='string';})){invalid=true;return;}
+      if([r.start_time,r.end_time].some(function(t){return t!==''&&!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);})||(r.start_time&&r.end_time&&r.start_time>=r.end_time)||(!r.book.trim()&&!r.section.trim()&&!r.subject.trim()&&(!r.start_time||!r.end_time))){invalid=true;return;}
+      rows.push({weekday:r.weekday,period:r.period,startTime:r.start_time,endTime:r.end_time,book:r.book,section:r.section,subject:r.subject,cover:_ppCoverUrl(r.cover_url)});
+    });
+    // Reject conflicting full time ranges rather than publish an incomplete or ambiguous plan.
+    rows.forEach(function(a,i){rows.slice(i+1).forEach(function(b){if(a.weekday===b.weekday&&a.startTime&&a.endTime&&b.startTime&&b.endTime&&a.startTime<b.endTime&&b.startTime<a.endTime)invalid=true;});});
+    if(invalid)return;
+    rows.sort(function(a,b){return a.weekday-b.weekday||a.period-b.period;});
+    plans.push({effectiveFrom:p.effective_from,status:p.status,rows:rows});
+  });
+  plans.sort(function(a,b){return a.effectiveFrom.localeCompare(b.effectiveFrom);});
+  return {empty:false,plans:plans};
+}
+function _ppUpcomingHtml(){
+  var state=_view.upcomingTimetable;
+  if(!state||(!state.empty&&!state.plans.length))return '';
+  var ko=LANG==='ko',names=ko?['','월','화','수','목','금','토','일']:['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  var content=state.plans.map(function(plan){
+    var days=[];plan.rows.forEach(function(r){var last=days[days.length-1];if(!last||last.weekday!==r.weekday){last={weekday:r.weekday,rows:[]};days.push(last);}last.rows.push(r);});
+    var cards=days.map(function(day){
+      var slots=day.rows.map(function(r){
+        var noIdentity=!r.book.trim()&&!r.section.trim()&&!r.subject.trim();
+        var part=noIdentity?{key:'other',label:ko?'교재·영역 미정':'Book & part TBA',detail:''}:_ppPartDisplay(r),time=r.startTime&&r.endTime?r.startTime+'~'+r.endTime:r.startTime?r.startTime+' · '+(ko?'종료 시간 미정':'End time TBA'):r.endTime?(ko?'시작 시간 미정':'Start time TBA')+' · '+r.endTime:(ko?'시간 미정':'Time TBA');
+        var period=ko?r.period+'교시':'Period '+r.period;
+        return "<li class='timetable-slot part-"+part.key+(!r.cover?' no-cover':'')+"'><span class='timetable-period'>"+_plEsc(period+' · '+time)+"</span><div class='timetable-part-row'><span class='timetable-part-badge'>"+_plEsc(part.label)+"</span></div>"+(r.cover?"<img class='timetable-cover' src='"+_ppCoverAttr(r.cover)+"' alt='"+_ppCoverAttr((r.book||(ko?'교재':'Textbook'))+(ko?' 표지':' cover'))+"' width='52' loading='lazy' decoding='async' referrerpolicy='no-referrer' onerror='_ppCoverError(this)'>":'')+"<div class='timetable-info'>"+(part.detail?"<div class='timetable-subject'>"+_plEsc(part.detail)+"</div>":'')+(r.book.trim()?"<div class='timetable-book'>"+_plEsc(r.book)+"</div>":'')+"</div></li>";
+      }).join('');
+      return "<article class='timetable-day'><h4 class='timetable-date'>"+names[day.weekday]+(ko?'요일':'')+"</h4><ol class='timetable-slots'>"+slots+"</ol></article>";
+    }).join('');
+    return "<section class='upcoming-plan'><div class='upcoming-plan-head'><h3>"+(ko?'적용 예정일':'Effective from')+" <time datetime='"+plan.effectiveFrom+"'>"+plan.effectiveFrom+"</time></h3><span class='upcoming-status "+plan.status+"'>"+(plan.status==='confirmed'?(ko?'적용 확정':'Confirmed'):(ko?'예비 · 변경될 수 있음':'Tentative · Subject to change'))+"</span></div><div class='timetable-grid' style='--timetable-columns:"+Math.min(days.length,7)+";--timetable-tablet-columns:"+Math.min(days.length,3)+"'>"+cards+"</div></section>";
+  }).join('');
+  return "<details class='timetable upcoming-timetable' ontoggle='if(this.isConnected)_ppUpcomingOpen=this.open'"+(_ppUpcomingOpen?' open':'')+"><summary class='timetable-head upcoming-summary'><span class='timetable-title'>"+(ko?'예비 시간표':'Upcoming timetable')+"</span><span class='upcoming-disclosure' aria-hidden='true'></span></summary><div class='timetable-panel'><p class='timetable-note'>"+(ko?'현재 학생의 반에 공개된 향후 시간표입니다. 선택한 주의 시간표 및 숙제 마감일과 별개이며, 모든 시간은 한국 시간 기준입니다.':'Published future plans for the current student’s class. Separate from the selected week’s timetable and homework deadlines. All times are Korea Standard Time.')+"</p>"+(state.empty?"<p class='timetable-empty'>"+(ko?'공개된 예비 시간표 없음':'No published upcoming timetable')+"</p>":content)+"</div></details>";
+}
+
 function _ppUsesAudioSeries(name){
   var text=String(name||'').trim(),compact=text.toLowerCase().replace(/[\s._-]+/g,'');
   return /(?:^|[^a-z])(?:star|galaxy|junior)(?=$|[^a-z])/i.test(text)||/^(?:newsuperjunior|superjunior|juniorlittlestar|juniorlittlegalaxy|littlestar|littlegalaxy)/.test(compact)||/(?:^|\s)(?:스타|갤럭시|주니어)(?=$|[\s\d-])/.test(text);
@@ -912,7 +1006,7 @@ function _ppContactHtml(){
   return "<section class='academy-contact' aria-labelledby='academyContactTitle'><div class='academy-contact-head'><h2 id='academyContactTitle'>"+(ko?'학원 안내':'Contact the academy')+"</h2><p>"+(ko?'윌그로우어학원 철산캠퍼스':'WILLGROW Cheolsan Campus')+"</p></div><div class='academy-contact-grid'><a class='academy-contact-card' href='tel:050714272415' aria-label='"+(ko?'전화 문의 '+phone+' (전화앱 연결)':'Call the academy at '+phone)+"'><span class='academy-contact-title'>"+phoneIcon+(ko?'전화 문의':'Call us')+"</span><span class='academy-contact-detail'>"+phone+"</span><span class='academy-contact-help'>"+(ko?'휴대폰 전화앱으로 연결':'Opens your phone app')+"</span></a><a class='academy-contact-card' href='"+news+"' target='_blank' rel='noopener noreferrer' aria-label='"+(ko?'학원 소식 보기 (새 창)':'Academy news (opens in a new tab)')+"'><span class='academy-contact-title'>"+newsIcon+(ko?'학원 소식 보기':'Academy news')+"</span><span class='academy-contact-detail'>"+(ko?'네이버 플레이스':'NAVER Place')+"</span><span class='academy-contact-help'>"+(ko?'학원 소식 확인 · 새 창':'Read our updates · New tab')+"</span></a></div></section>";
 }
 function _ppReleaseWarning(){var p=_view.policy,k=!p||_view.policyError?'releaseConfig':null;var needs=p&&['missing_time','invalid_time','schedule_conflict','unconfirmed_change'].includes(p.today.status);return (k||needs)?"<div class='carry-warning' role='status'>"+[k?tr(k):'',needs?tr('releaseTime'):''].filter(Boolean).join(' ')+" <button type='button' onclick='load()'>"+tr('retry')+"</button></div>":'';}
-function renderView(){if(_view.type==='login'){showLogin(_view.adding);return;}applyChromeLanguage();document.getElementById('loginBox').style.display='none';document.getElementById('nav').style.display='';document.getElementById('head').innerHTML=headHtml(_view.className,weekLabel(_view.wk));document.getElementById('weekRange').textContent=weekLabel(_view.wk);renderKids();document.title=(_view.className?_view.className+' · ':'')+tr('pageTitle');var page=document.getElementById('page');page.setAttribute('aria-busy',String(_view.type==='loading'));if(_view.type==='loading'){page.innerHTML="<div class='msg' role='status'><div class='loading-mark' aria-hidden='true'></div>"+tr('loading')+"</div>";return;}if(_view.type==='error'){page.innerHTML="<div class='msg' role='alert'><strong class='msg-title'>"+tr('errorTitle')+"</strong>"+tr('unknown')+"<br><button onclick='load()'>"+tr('retry')+"</button></div>";return;}_view.items=(_view.items||[]).filter(function(r){return _ppPublished(r);});var timetableHtml=_ppTimetableHtml(),learningHtml=_ppLearningHtml(),contactHtml=_ppContactHtml();var warning=_ppReleaseWarning(),cards=_ppCardsHtml(_view.items);if(!cards&&!_view.carryError){page.innerHTML=timetableHtml+learningHtml+warning+contactHtml;return;}page.innerHTML=timetableHtml+learningHtml+warning+(_view.carryError?"<div class='carry-warning' role='alert'>"+tr('carryError')+" <button type='button' onclick='load()'>"+tr('retry')+"</button></div>":'')+"<div class='list-heading'><h2>"+tr('lessons')+"</h2><span id='completionCount' class='completion-count'></span></div><p class='check-guide'><span class='guide-main'>"+tr('checkHelp')+"</span>"+tr('deviceNote')+(LANG==='en'?"<span class='original-note'>"+tr('originalNote')+"</span>":'')+"</p><div id='storageWarning' class='storage-warning' role='alert'></div><div id='ppPage'>"+cards+"</div><span id='completionStatus' class='completion-status' role='status' aria-live='polite'></span>"+contactHtml;updateProgress();}
+function renderView(){if(_view.type==='login'){showLogin(_view.adding);return;}applyChromeLanguage();document.getElementById('loginBox').style.display='none';document.getElementById('nav').style.display='';document.getElementById('head').innerHTML=headHtml(_view.className,weekLabel(_view.wk));document.getElementById('weekRange').textContent=weekLabel(_view.wk);renderKids();document.title=(_view.className?_view.className+' · ':'')+tr('pageTitle');var page=document.getElementById('page');page.setAttribute('aria-busy',String(_view.type==='loading'));if(_view.type==='loading'){page.innerHTML="<div class='msg' role='status'><div class='loading-mark' aria-hidden='true'></div>"+tr('loading')+"</div>";return;}if(_view.type==='error'){page.innerHTML="<div class='msg' role='alert'><strong class='msg-title'>"+tr('errorTitle')+"</strong>"+tr('unknown')+"<br><button onclick='load()'>"+tr('retry')+"</button></div>";return;}_view.items=(_view.items||[]).filter(function(r){return _ppPublished(r);});var timetableHtml=_ppTimetableHtml()+_ppUpcomingHtml(),learningHtml=_ppLearningHtml(),contactHtml=_ppContactHtml();var warning=_ppReleaseWarning(),cards=_ppCardsHtml(_view.items);if(!cards&&!_view.carryError){page.innerHTML=timetableHtml+learningHtml+warning+contactHtml;return;}page.innerHTML=timetableHtml+learningHtml+warning+(_view.carryError?"<div class='carry-warning' role='alert'>"+tr('carryError')+" <button type='button' onclick='load()'>"+tr('retry')+"</button></div>":'')+"<div class='list-heading'><h2>"+tr('lessons')+"</h2><span id='completionCount' class='completion-count'></span></div><p class='check-guide'><span class='guide-main'>"+tr('checkHelp')+"</span>"+tr('deviceNote')+(LANG==='en'?"<span class='original-note'>"+tr('originalNote')+"</span>":'')+"</p><div id='storageWarning' class='storage-warning' role='alert'></div><div id='ppPage'>"+cards+"</div><span id='completionStatus' class='completion-status' role='status' aria-live='polite'></span>"+contactHtml;updateProgress();}
 // Include earlier homework due within the selected week while its deadline has not passed.
 // Existing due-date calculation searches up to 35 days; five earlier weeks cover it.
 function _ppReportId(r){return JSON.stringify([r.id||r.report_id||'',r.date,r.period||'',r.book||'',r.homework||'']);}
@@ -1007,7 +1101,7 @@ async function load(pre,preStart){
     if(boundary!==_ppCurrentBoundary(policy)||_ppWeekRange(offset).start!==wk.start)return load();
   }
   var seen=new Set();list=list.filter(function(r){var key=_ppReportId(r);if(seen.has(key))return false;seen.add(key);return true;});
-  _view={type:'data',className:data.class_name,wk:wk,items:list,policy:policy,policyError:policyError,timetable:_ppTimetableData(data,wk),carryError:carryError};renderView();
+  _view={type:'data',className:data.class_name,wk:wk,items:list,policy:policy,policyError:policyError,timetable:_ppTimetableData(data,wk),upcomingTimetable:_ppUpcomingData(data),carryError:carryError};renderView();
   _ppBoundaryKey=_ppCurrentBoundary(policy);_ppScheduleBoundary();
 }
 var _ppBoundaryTimer=null,_ppBoundaryKey='';
