@@ -185,6 +185,8 @@
 @media(max-width:860px){.nb-cell.nb-memo{padding:15px 16px 19px;gap:9px}.nb-jot{gap:10px;font-size:13px}.nb-tape-wrap{min-height:112px;padding:17px 5px}.nb-tape{width:min(90%,280px);padding:12px 12px 10px}.nb-memo-title h3{font-size:22px}}
 @media print{.nb-cell.nb-memo{print-color-adjust:exact;-webkit-print-color-adjust:exact}.nb-tape-wrap{filter:none}}
 
+.nb-paper.nb-back,.nb-paper.nb-forward{overflow:clip}
+
 </style>
 </head>
 <body>
@@ -1165,8 +1167,14 @@ var nbFocus='',nbContext='',nbTurn=0,nbAnchor='';
 function nbT(a,b){return LANG==='ko'?a:b;}
 function nbDate(ds){return _ppDisplayDate(ds).replace(' (','(');}
 function nbName(r){var h=_ppReportHeading(r);return h.part||h.title;}
-function nbSlot(r){
+// Junior: standalone My First/Next Grammar books share the external workbook slots.
+function nbMyGrammarBook(s){
+  if(_ppSeriesKey(s.subject)==='mygrammar')return s.subject;
+  return _ppSeriesKey(s.book)==='mygrammar'?s.book:'';
+}
+function nbSlot(r,type){
   var h=_ppReportHeading(r),series=_ppSeriesKey(r.book);
+  if(type==='junior'&&series==='mygrammar')return 'External';
   if(h.part)return h.part;
   if(series==='soundsgreat')return 'Sounds Great';
   if(series==='listening'||_ppExternalTrack(r.book)==='listening|listening')return 'Listening';
@@ -1183,7 +1191,7 @@ function nbHolidayName(date,title){
   if((date==='2026-12-30'||date==='2026-12-31')&&/^(학원|윌그로우|정기)?(휴강|휴원|휴무|방학|겨울|방학휴원|방학휴강|연말방학|vacation|closed)?(일)?$/.test(t))return 'Winter Vacation';
   return /방학|vacation/.test(t)?'Academy Vacation':'Academy Closed';
 }
-function nbBreaks(days,closures,policy,rows){
+function nbBreaks(days,closures,policy,rows,type){
   if(!policy||!policy.days)return [];
   var out=[],normal=[];
   (days||[]).forEach(function(day){
@@ -1201,6 +1209,10 @@ function nbBreaks(days,closures,policy,rows){
       var slot=part||nbSlot({book:s.subject||s.book});if(slot==='Other'&&s.book)slot=nbSlot({book:s.book});
       var title=part&&part!=='Sounds Great'?part:(heading.part||s.subject||s.book||part||nbT('정규 수업','Regular class'));
       var detail=part&&book&&_lpNorm(book)!==_lpNorm(title)&&part!=='Sounds Great'?book:'';
+      var workbook=type==='junior'&&nbMyGrammarBook(s);
+      if(workbook){
+        slot='External';title=_ppReportHeading({book:workbook}).title;detail='';
+      }
       if(slot==='Listening'){title='Listening';detail=book.replace(/^Listening\s+/i,'');if(_lpNorm(detail)==='listening')detail='';}
       if(!off){normal.push({date:date,period:s.period,slot:slot,reserved:true});return;}
       var label=nbHolidayName(date,canceled&&canceled.title||'');
@@ -1208,7 +1220,7 @@ function nbBreaks(days,closures,policy,rows){
     });
   });
   // Reserve an earlier unpublished counterpart only in a repeated subject with a closure.
-  return out.concat(normal.filter(function(n){return out.some(function(x){return x.slot===n.slot&&(x.date>n.date||(x.date===n.date&&+x.period>+n.period));})&&!rows.some(function(r){return r.date===n.date&&nbSlot(r)===n.slot;});}));
+  return out.concat(normal.filter(function(n){return out.some(function(x){return x.slot===n.slot&&(x.date>n.date||(x.date===n.date&&+x.period>+n.period));})&&!rows.some(function(r){return r.date===n.date&&nbSlot(r,type)===n.slot;});}));
 }
 function nbTape(x){
   var tone=x.label==='Christmas'?'rose':/Vacation/.test(x.label)?'sage':'butter';
@@ -1219,7 +1231,7 @@ function nbLayout(rows,type,breaks){
   var slots=nbTypes[type].slots.map(function(k){return {slot:k};});
   var extras=[];
   rows.concat((breaks||[]).map(function(x){return {date:x.date,period:x.period,off:x};})).sort(function(a,b){return a.date.localeCompare(b.date)||Number(a.period||0)-Number(b.period||0);}).forEach(function(r){
-    var k=r.off?r.off.slot:nbSlot(r),pos=slots.find(function(x){return !x.r&&!x.off&&x.slot===k;});
+    var k=r.off?r.off.slot:nbSlot(r,type),pos=slots.find(function(x){return !x.r&&!x.off&&x.slot===k;});
     if(r.off&&r.off.reserved&&!pos)return;
     var pair=r.off?{slot:k,off:r.off}:{slot:k,r:r};if(pos)Object.assign(pos,pair);else extras.push(pair);
   });
@@ -1264,7 +1276,7 @@ function nbCell(s,day,rows){
     var entries=Array.from(groups,function(pair){return '<div class="nb-jot"><time datetime="'+pair[0]+'">'+nbDate(pair[0])+'</time><span>'+_plEsc(Array.from(pair[1]).join(' · '))+'</span></div>';}).join('');
     return '<aside class="nb-cell nb-memo" aria-label="'+nbT('이번 주 메모','Weekly memo')+'"><div class="nb-memo-title"><h3 lang="en">Memo</h3><span>'+nbT('다음 주 이후 마감일','Due after this week')+'</span></div><div class="nb-jottings">'+(entries||'<div class="nb-jot">'+nbT('아직 표시할 마감일이 없어요.','No dates to show yet.')+'</div>')+'</div></aside>';
   }
-  if(!r){var title=k==='External'?nbT('독해 · 회화','Reading / Conversation'):k==='Other'?nbT('기타 교재','Other materials'):k;
+  if(!r){var title=k==='External'?(_view.notebook==='junior'&&(_view.timetable||[]).some(function(d){return d.rows.some(nbMyGrammarBook);})?nbT('외부 교재','External workbook'):nbT('독해 · 회화','Reading / Conversation')):k==='Other'?nbT('기타 교재','Other materials'):k;
     return '<section class="nb-cell nb-blank"><div class="nb-cell-head"><h3>'+title+'</h3></div><p>'+nbT('공개된 기록이 없습니다.','No released entry.')+'</p></section>';}
   var h=_ppReportHeading(r),tasks=nbTasks(r),selected=tasks&&r._due===day,closed=tasks&&_ppPastDue(r),today=tasks&&_ppDueToday(r)&&_ppHasPending(r);
   var subtitle=h.part?h.title:'',title=h.part||h.title;
@@ -1283,7 +1295,7 @@ function nbRender(page,items,warning,timetable,links,contact){
   var here=items.filter(function(r){return r.date>=wk.start&&r.date<=wk.end;});
   var all=(_view.archivedDue||[]).concat(items).filter(function(r){return _ppPublished(r);});
   if(nbContext!==ctx||nbFocus<wk.start||nbFocus>wk.end){nbContext=ctx;nbFocus=today>=wk.start&&today<=wk.end?today:wk.start;}
-  var count=nbCount(here),sheet=nbLayout(here,type,nbBreaks(_view.timetable,_view.nbClosures,_view.policy,here)),caption=LANG==='ko'?form.ko:form.caption;
+  var count=nbCount(here),sheet=nbLayout(here,type,nbBreaks(_view.timetable,_view.nbClosures,_view.policy,here,type)),caption=LANG==='ko'?form.ko:form.caption;
   var alert=warning+(_view.carryError?'<div class="carry-warning" role="alert">'+tr('carryError')+' <button onclick="load()">'+tr('retry')+'</button></div>':'');
   var tabs='<div class="nb-tabs"><button type="button" onclick="nbGo(-1)" aria-label="'+nbT('앞장으로 넘기기','Previous page')+'">‹</button><button type="button" onclick="nbGo(1)" aria-label="'+nbT('뒷장으로 넘기기','Next page')+'">›</button></div>';
   var title='<div class="nb-sheet-top"><div><div class="nb-kicker">'+form.caption+' Course</div><h2>Homework Planner</h2></div><div class="nb-stamp"><b>'+_plEsc(_view.className)+' · '+caption+'</b><span>'+weekLabel(wk)+'</span></div>'+tabs+'</div>';
